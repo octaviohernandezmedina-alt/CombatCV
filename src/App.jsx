@@ -238,6 +238,9 @@ export default function App() {
   const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
   const [cityZone, setCityZone] = useState('CDMX');
   const [photoUrl, setPhotoUrl] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
@@ -305,6 +308,16 @@ export default function App() {
     loadRequests();
   }, []);
 
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreview('');
+      return;
+    }
+    const objectUrl = URL.createObjectURL(photoFile);
+    setPhotoPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [photoFile]);
+
   const requestsCountByProfile = useMemo(() => {
     const map = {};
     for (const req of requests) {
@@ -363,6 +376,41 @@ export default function App() {
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
   }, [profiles]);
 
+  async function uploadSelectedPhoto() {
+    if (!photoFile) return photoUrl.trim();
+
+    if (!photoFile.type.startsWith('image/')) {
+      throw new Error('Selecciona una imagen válida (JPG, PNG o WebP).');
+    }
+    if (photoFile.size > 5 * 1024 * 1024) {
+      throw new Error('La foto debe pesar máximo 5 MB.');
+    }
+
+    setUploadingPhoto(true);
+    const ext = (photoFile.name.split('.').pop() || 'jpg').toLowerCase();
+    const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const filePath = `cards/${safeName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('profile-photos')
+      .upload(filePath, photoFile, {
+        cacheControl: '3600',
+        upsert: false,
+      });
+
+    setUploadingPhoto(false);
+
+    if (uploadError) {
+      throw new Error(uploadError.message);
+    }
+
+    const { data } = supabase.storage
+      .from('profile-photos')
+      .getPublicUrl(filePath);
+
+    return data?.publicUrl || '';
+  }
+
   async function handleCreateProfile(e) {
     e.preventDefault();
     setSaveMessage('');
@@ -374,6 +422,16 @@ export default function App() {
     }
 
     setSaving(true);
+    let finalPhotoUrl = photoUrl.trim();
+
+    try {
+      finalPhotoUrl = await uploadSelectedPhoto();
+    } catch (uploadErr) {
+      setSaving(false);
+      setSaveError(uploadErr.message || 'No se pudo subir la foto.');
+      return;
+    }
+
     const { error } = await supabase.from('profiles').insert([
       {
         full_name: fullName.trim(),
@@ -381,7 +439,7 @@ export default function App() {
         skill_level: skillLevel,
         primary_discipline: primaryDiscipline,
         city_zone: cityZone.trim() || 'CDMX',
-        photo_url: photoUrl.trim(),
+        photo_url: finalPhotoUrl,
         bio: bio.trim(),
       },
     ]);
@@ -395,6 +453,7 @@ export default function App() {
 
     setFullName('');
     setPhotoUrl('');
+    setPhotoFile(null);
     setBio('');
     setSaveMessage('Carta de combate guardada.');
     await loadProfiles();
@@ -514,7 +573,7 @@ export default function App() {
     skill_level: skillLevel,
     primary_discipline: primaryDiscipline,
     city_zone: cityZone.trim() || 'CDMX',
-    photo_url: photoUrl.trim(),
+    photo_url: photoPreview || photoUrl.trim(),
     bio: bio.trim() || 'Disponible para sparring técnico, rounds o sesión en gimnasio.',
   };
 
@@ -1003,16 +1062,37 @@ export default function App() {
                   </div>
                 </div>
 
-                <div>
+                <div className="space-y-2 rounded-2xl border border-white/10 bg-[#07080a] p-3.5">
                   <label className="block text-xs font-semibold text-zinc-300">
-                    Foto deportiva (URL opcional)
+                    Subir foto deportiva (móvil o PC · máx. 5 MB)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                    className="block w-full text-xs text-zinc-300 file:mr-3 file:rounded-full file:border-0 file:bg-white file:px-3.5 file:py-1.5 file:text-xs file:font-bold file:text-black hover:file:bg-zinc-200"
+                  />
+                  {photoFile && (
+                    <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                      <span className="truncate">{photoFile.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPhotoFile(null)}
+                        className="ml-2 text-[#fc4c02] hover:underline"
+                      >
+                        Quitar
+                      </button>
+                    </div>
+                  )}
+                  <label className="block pt-1 text-[11px] text-zinc-400">
+                    O pega una URL de foto (opcional)
                   </label>
                   <input
                     type="url"
                     value={photoUrl}
                     onChange={(e) => setPhotoUrl(e.target.value)}
                     placeholder="https://..."
-                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    className="w-full rounded-xl border border-white/10 bg-[#0d0f12] px-3 py-1.5 text-xs text-white"
                   />
                 </div>
 
@@ -1036,10 +1116,14 @@ export default function App() {
 
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || uploadingPhoto}
                   className="w-full rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white disabled:opacity-50"
                 >
-                  {saving ? 'Guardando carta...' : 'Guardar carta de combate'}
+                  {uploadingPhoto
+                    ? 'Subiendo foto...'
+                    : saving
+                    ? 'Guardando carta...'
+                    : 'Guardar carta de combate'}
                 </button>
               </form>
             </section>
