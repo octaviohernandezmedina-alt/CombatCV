@@ -30,9 +30,9 @@ const ACTIVITY_TYPES = [
   'Aviso de gym',
 ];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Rechazada'];
-const ADMIN_EMAIL = 'TU_CORREO_ADMIN@ejemplo.com';
+const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 
-const TABS = [
+const BASE_TABS = [
   { id: 'Inicio', label: 'Inicio' },
   { id: 'Tablero', label: 'Tablero' },
   { id: 'Comunidad', label: 'Comunidad' },
@@ -159,10 +159,10 @@ function AthletePosterCard({
         </div>
         <div className="px-2 py-3">
           <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-            Zona
+            Estado
           </p>
-          <p className="mt-1 truncate px-1 text-xs font-extrabold text-white">
-            {profile.city_zone || 'CDMX'}
+          <p className="mt-1 truncate px-1 text-xs font-extrabold uppercase text-[#fc4c02]">
+            {profile.approval_status || 'pending'}
           </p>
         </div>
       </div>
@@ -312,6 +312,11 @@ export default function App() {
     Boolean(sessionUser?.email) &&
     sessionUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
+  const tabs = useMemo(() => {
+    if (!isAdmin) return BASE_TABS;
+    return [...BASE_TABS, { id: 'Admin', label: 'Admin' }];
+  }, [isAdmin]);
+
   async function loadAll() {
     setLoadingProfiles(true);
     setProfilesError('');
@@ -319,7 +324,7 @@ export default function App() {
     const [pRes, postRes, reqRes] = await Promise.all([
       supabase
         .from('profiles')
-        .select('id, user_id, full_name, role, skill_level, primary_discipline, city_zone, photo_url, bio')
+        .select('id, user_id, full_name, role, skill_level, primary_discipline, city_zone, photo_url, bio, approval_status')
         .order('created_at', { ascending: false }),
       supabase
         .from('activity_posts')
@@ -336,8 +341,9 @@ export default function App() {
     } else {
       const list = pRes.data || [];
       setProfiles(list);
-      if (list.length > 0) {
-        setTargetProfileId((prev) => prev || list[0].id);
+      const approved = list.filter((p) => p.approval_status === 'approved');
+      if (approved.length > 0) {
+        setTargetProfileId((prev) => prev || approved[0].id);
       }
       const params = new URLSearchParams(window.location.search);
       const cardId = params.get('card');
@@ -384,6 +390,15 @@ export default function App() {
     [profiles, sessionUser]
   );
 
+  const visibleCommunityProfiles = useMemo(() => {
+    if (isAdmin) return profiles;
+    return profiles.filter(
+      (p) =>
+        p.approval_status === 'approved' ||
+        (sessionUser && p.user_id === sessionUser.id)
+    );
+  }, [profiles, isAdmin, sessionUser]);
+
   const requestsCountByProfile = useMemo(() => {
     const map = {};
     for (const req of requests) {
@@ -406,14 +421,14 @@ export default function App() {
 
   const filteredProfiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return profiles.filter((p) => {
+    return visibleCommunityProfiles.filter((p) => {
       const okDisc =
         selectedDiscipline === 'Todas' || p.primary_discipline === selectedDiscipline;
       const okRole = selectedRole === 'Todos' || (p.role || 'Atleta') === selectedRole;
       const text = `${p.full_name || ''} ${p.city_zone || ''} ${p.bio || ''}`.toLowerCase();
       return okDisc && okRole && (!q || text.includes(q));
     });
-  }, [profiles, searchQuery, selectedDiscipline, selectedRole]);
+  }, [visibleCommunityProfiles, searchQuery, selectedDiscipline, selectedRole]);
 
   const filteredRequests = useMemo(() => {
     if (statusFilter === 'Todas') return requests;
@@ -436,7 +451,7 @@ export default function App() {
 
     setAuthBusy(true);
     if (authMode === 'register') {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: authEmail.trim(),
         password: authPassword,
       });
@@ -445,7 +460,24 @@ export default function App() {
         setAuthError(error.message);
         return;
       }
-      setAuthMessage('Registro creado. Revisa tu correo si pide confirmación y luego completa tu carta.');
+      if (data?.user) {
+        await supabase.from('profiles').insert([
+          {
+            user_id: data.user.id,
+            full_name: authEmail.trim().split('@')[0],
+            role: 'Atleta',
+            skill_level: 'Principiante',
+            primary_discipline: DISCIPLINES[0],
+            city_zone: 'CDMX',
+            bio: 'Pendiente de validación por administrador.',
+            approval_status: 'pending',
+          },
+        ]);
+        await loadAll();
+      }
+      setAuthMessage(
+        'Tu perfil ha sido creado, ahora espera a que un administrador te valide.'
+      );
     } else {
       const { error } = await supabase.auth.signInWithPassword({
         email: authEmail.trim(),
@@ -457,11 +489,13 @@ export default function App() {
         return;
       }
       setAuthMessage('Sesión iniciada.');
+      await loadAll();
     }
   }
 
   async function handleSignOut() {
     setEditingId('');
+    if (activeTab === 'Admin') setActiveTab('Inicio');
     await supabase.auth.signOut();
   }
 
@@ -508,6 +542,15 @@ export default function App() {
     await loadAll();
   }
 
+  async function handleSetApproval(profileId, nextStatus) {
+    if (!isAdmin) return;
+    await supabase
+      .from('profiles')
+      .update({ approval_status: nextStatus })
+      .eq('id', profileId);
+    await loadAll();
+  }
+
   async function uploadSelectedPhoto() {
     if (!photoFile) return photoUrl.trim();
     if (!photoFile.type.startsWith('image/')) {
@@ -533,7 +576,7 @@ export default function App() {
     setSaveMessage('');
 
     if (!sessionUser) {
-      setSaveError('Primero registra o inicia sesión con tu correo.');
+      setSaveError('Primero inicia sesión con tu correo.');
       return;
     }
     if (!editingId && myProfile && !isAdmin) {
@@ -567,7 +610,13 @@ export default function App() {
 
     const query = editingId
       ? supabase.from('profiles').update(payload).eq('id', editingId)
-      : supabase.from('profiles').insert([{ ...payload, user_id: sessionUser.id }]);
+      : supabase.from('profiles').insert([
+          {
+            ...payload,
+            user_id: sessionUser.id,
+            approval_status: isAdmin ? 'approved' : 'pending',
+          },
+        ]);
 
     const { error } = await query;
     setSaving(false);
@@ -579,7 +628,13 @@ export default function App() {
 
     const wasEditing = Boolean(editingId);
     resetProfileForm();
-    setSaveMessage(wasEditing ? 'Carta actualizada.' : 'Carta vinculada a tu correo.');
+    setSaveMessage(
+      wasEditing
+        ? 'Carta actualizada.'
+        : isAdmin
+        ? 'Carta creada y aprobada.'
+        : 'Tu perfil ha sido creado, ahora espera a que un administrador te valide.'
+    );
     await loadAll();
     setActiveTab('Comunidad');
   }
@@ -706,6 +761,7 @@ export default function App() {
     city_zone: cityZone.trim() || 'CDMX',
     photo_url: photoPreview || photoUrl.trim(),
     bio: bio.trim() || 'Disponible para sparring técnico en CDMX.',
+    approval_status: isAdmin ? 'approved' : myProfile?.approval_status || 'pending',
   };
 
   return (
@@ -731,7 +787,7 @@ export default function App() {
           </button>
 
           <nav className="hidden items-center gap-1 md:flex">
-            {TABS.map((tab) => (
+            {tabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -750,11 +806,11 @@ export default function App() {
           <div className="flex items-center gap-2">
             {isAdmin && (
               <span className="rounded-full bg-[#fc4c02] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white">
-                Admin
+                Admin Total
               </span>
             )}
             <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-bold text-zinc-200">
-              {profiles.length} cartas
+              {visibleCommunityProfiles.length} cartas
             </span>
           </div>
         </div>
@@ -762,42 +818,42 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl px-4 pt-6">
         {activeTab === 'Inicio' && (
-          <div className="space-y-6">
-            <section className="rounded-[28px] border border-white/10 bg-gradient-to-br from-[#14181f] via-[#0d0f12] to-[#07080a] p-6 sm:p-10">
-              <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#fc4c02]">
-                Qué es CombatCV
-              </p>
-              <h2 className="mt-2 max-w-3xl text-3xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-5xl">
-                Una carta por correo, un tablero vivo y sparring en CDMX.
-              </h2>
-              <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-                Cada correo registra y vincula una única carta de combate para editarla y compartirla. El administrador general puede gestionar todas las cartas y publicaciones.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
+          <section className="rounded-[28px] border border-white/10 bg-gradient-to-br from-[#14181f] via-[#0d0f12] to-[#07080a] p-6 sm:p-10">
+            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#fc4c02]">
+              Qué es CombatCV
+            </p>
+            <h2 className="mt-2 max-w-3xl text-3xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-5xl">
+              Una carta por correo, validación admin y sparring en CDMX.
+            </h2>
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
+              Al registrarte se crea tu carta en estado pendiente hasta que el administrador la valide. Solo puedes editar tu carta; el administrador general controla todo.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveTab('Comunidad')}
+                className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white"
+              >
+                Ver comunidad
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('Mi carta')}
+                className="rounded-full bg-white px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black"
+              >
+                {sessionUser ? 'Mi carta' : 'Registro / Acceso'}
+              </button>
+              {isAdmin && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('Tablero')}
-                  className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white"
+                  onClick={() => setActiveTab('Admin')}
+                  className="rounded-full border border-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-[#fc4c02]"
                 >
-                  Ir al tablero
+                  Panel Admin
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('Comunidad')}
-                  className="rounded-full bg-white px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black"
-                >
-                  Ver comunidad
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('Mi carta')}
-                  className="rounded-full border border-white/20 bg-[#14181f] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white"
-                >
-                  {sessionUser ? 'Mi carta' : 'Registro / Acceso'}
-                </button>
-              </div>
-            </section>
-          </div>
+              )}
+            </div>
+          </section>
         )}
 
         {activeTab === 'Tablero' && (
@@ -974,11 +1030,13 @@ export default function App() {
                     onChange={(e) => setTargetProfileId(e.target.value)}
                     className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
                   >
-                    {profiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.full_name} ({p.primary_discipline})
-                      </option>
-                    ))}
+                    {profiles
+                      .filter((p) => p.approval_status === 'approved')
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name} ({p.primary_discipline})
+                        </option>
+                      ))}
                   </select>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1139,10 +1197,10 @@ export default function App() {
                     <p className="text-sm font-bold text-white">{sessionUser.email}</p>
                     <p className="text-xs text-zinc-400">
                       {isAdmin
-                        ? 'Administrador General activo: puedes editar y borrar cualquier carta.'
-                        : myProfile
-                        ? 'Tu correo ya tiene 1 carta vinculada. Solo puedes editarla.'
-                        : 'Completa el formulario de abajo para crear tu única carta.'}
+                        ? 'Administrador General activo: control total de perfiles y validaciones.'
+                        : myProfile?.approval_status === 'approved'
+                        ? 'Tu perfil está aprobado. Solo puedes editar tu carta.'
+                        : 'Tu perfil ha sido creado, ahora espera a que un administrador te valide.'}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -1171,7 +1229,7 @@ export default function App() {
               <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
                 <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
                   <h2 className="text-lg font-black uppercase text-white">
-                    {editingId ? 'Editar carta' : 'Crear mi carta'}
+                    {editingId ? 'Editar carta' : 'Completar mi carta'}
                   </h2>
                   <form onSubmit={handleSaveProfile} className="mt-4 space-y-3.5">
                     <input
@@ -1284,6 +1342,70 @@ export default function App() {
             )}
           </div>
         )}
+
+        {activeTab === 'Admin' && isAdmin && (
+          <section className="space-y-4 rounded-[28px] border border-[#fc4c02]/40 bg-[#0d0f12] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-black uppercase text-white">
+                Panel Administrador General
+              </h2>
+              <span className="text-xs text-zinc-400">
+                {profiles.length} cuentas registradas
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {profiles.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#07080a] p-4"
+                >
+                  <div>
+                    <p className="font-bold text-white">
+                      {p.full_name}{' '}
+                      <span className="ml-2 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] uppercase text-[#fc4c02]">
+                        {p.approval_status || 'pending'}
+                      </span>
+                    </p>
+                    <p className="text-xs text-zinc-400">
+                      {p.role} · {p.primary_discipline} · {p.city_zone}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSetApproval(p.id, 'approved')}
+                      className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      Aprobar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSetApproval(p.id, 'rejected')}
+                      className="rounded-full border border-white/15 bg-[#14181f] px-3 py-1.5 text-xs font-semibold text-zinc-200"
+                    >
+                      Rechazar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStartEdit(p)}
+                      className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-black"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProfile(p)}
+                      className="rounded-full border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-bold text-rose-300"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       {selectedProfile && (
@@ -1317,13 +1439,13 @@ export default function App() {
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-white/10 bg-[#07080a]/95 px-1 py-1.5 backdrop-blur md:hidden">
-        {TABS.map((tab) => (
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-white/10 bg-[#07080a]/95 px-1 py-1.5 backdrop-blur md:hidden">
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`rounded-xl py-2 text-[11px] font-bold ${
+            className={`rounded-xl px-2.5 py-2 text-[11px] font-bold ${
               activeTab === tab.id ? 'bg-white text-black' : 'text-zinc-400'
             }`}
           >
