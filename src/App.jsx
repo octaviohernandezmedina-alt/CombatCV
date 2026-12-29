@@ -14,6 +14,8 @@ const DISCIPLINES = [
   'Jiu-Jitsu tradicional',
 ];
 
+const ROLES = ['Atleta', 'Coach', 'Gimnasio / Dojo'];
+const SKILL_LEVELS = ['Principiante', 'Intermedio', 'Avanzado', 'Competidor', 'Profesional'];
 const TABS = ['Inicio', 'Explorar', 'Encuentros', 'Clasificación', 'Mi perfil'];
 
 export default function App() {
@@ -24,8 +26,11 @@ export default function App() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
+  const [selectedRole, setSelectedRole] = useState('Todos');
 
   const [fullName, setFullName] = useState('');
+  const [role, setRole] = useState(ROLES[0]);
+  const [skillLevel, setSkillLevel] = useState(SKILL_LEVELS[0]);
   const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
   const [cityZone, setCityZone] = useState('CDMX');
   const [bio, setBio] = useState('');
@@ -39,7 +44,7 @@ export default function App() {
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, primary_discipline, city_zone, bio')
+      .select('id, full_name, role, skill_level, primary_discipline, city_zone, bio')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -60,11 +65,13 @@ export default function App() {
       const matchesDiscipline =
         selectedDiscipline === 'Todas' ||
         p.primary_discipline === selectedDiscipline;
-      const haystack = `${p.full_name || ''} ${p.city_zone || ''} ${p.bio || ''}`.toLowerCase();
+      const matchesRole =
+        selectedRole === 'Todos' || (p.role || 'Atleta') === selectedRole;
+      const haystack = `${p.full_name || ''} ${p.city_zone || ''} ${p.skill_level || ''} ${p.bio || ''}`.toLowerCase();
       const matchesQuery = !q || haystack.includes(q);
-      return matchesDiscipline && matchesQuery;
+      return matchesDiscipline && matchesRole && matchesQuery;
     });
-  }, [profiles, searchQuery, selectedDiscipline]);
+  }, [profiles, searchQuery, selectedDiscipline, selectedRole]);
 
   async function handleCreateProfile(e) {
     e.preventDefault();
@@ -80,6 +87,8 @@ export default function App() {
     const { error } = await supabase.from('profiles').insert([
       {
         full_name: fullName.trim(),
+        role,
+        skill_level: skillLevel,
         primary_discipline: primaryDiscipline,
         city_zone: cityZone.trim() || 'CDMX',
         bio: bio.trim(),
@@ -110,7 +119,7 @@ export default function App() {
           </p>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">
-          Fase 2 · Búsqueda y filtros
+          Fase 2 · Roles y filtros
         </span>
       </header>
 
@@ -158,12 +167,12 @@ export default function App() {
             </span>
           </div>
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por nombre, alcaldía o bio..."
+              placeholder="Buscar por nombre, zona o bio..."
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <select
@@ -175,6 +184,18 @@ export default function App() {
               {DISCIPLINES.map((discipline) => (
                 <option key={discipline} value={discipline}>
                   {discipline}
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedRole}
+              onChange={(e) => setSelectedRole(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="Todos">Todos los roles</option>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {r}
                 </option>
               ))}
             </select>
@@ -202,7 +223,7 @@ export default function App() {
                 >
                   <p className="font-semibold">{profile.full_name}</p>
                   <p className="text-sm text-slate-600">
-                    {profile.primary_discipline} · {profile.city_zone}
+                    {(profile.role || 'Atleta')} · {(profile.skill_level || 'Principiante')} · {profile.primary_discipline} · {profile.city_zone}
                   </p>
                   {profile.bio && (
                     <p className="mt-1 text-sm text-slate-700">{profile.bio}</p>
@@ -227,6 +248,38 @@ export default function App() {
                 placeholder="Ej. Valeria Ortiz"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium">Rol</label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium">Nivel</label>
+                <select
+                  value={skillLevel}
+                  onChange={(e) => setSkillLevel(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                >
+                  {SKILL_LEVELS.map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      {lvl}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div>
