@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabaseClient';
 
 const DISCIPLINES = [
@@ -21,6 +21,9 @@ export default function App() {
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
 
   const [fullName, setFullName] = useState('');
   const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
@@ -50,6 +53,18 @@ export default function App() {
   useEffect(() => {
     loadProfiles();
   }, []);
+
+  const filteredProfiles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return profiles.filter((p) => {
+      const matchesDiscipline =
+        selectedDiscipline === 'Todas' ||
+        p.primary_discipline === selectedDiscipline;
+      const haystack = `${p.full_name || ''} ${p.city_zone || ''} ${p.bio || ''}`.toLowerCase();
+      const matchesQuery = !q || haystack.includes(q);
+      return matchesDiscipline && matchesQuery;
+    });
+  }, [profiles, searchQuery, selectedDiscipline]);
 
   async function handleCreateProfile(e) {
     e.preventDefault();
@@ -95,7 +110,7 @@ export default function App() {
           </p>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">
-          Fase 1 · Perfiles activos
+          Fase 2 · Búsqueda y filtros
         </span>
       </header>
 
@@ -136,23 +151,51 @@ export default function App() {
 
       {activeTab === 'Explorar' && (
         <section className="rounded-xl border border-slate-200 bg-white p-6">
-          <h2 className="text-lg font-semibold">Perfiles en CombatCV</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Perfiles en CombatCV</h2>
+            <span className="text-sm text-slate-600">
+              {filteredProfiles.length} de {profiles.length}
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por nombre, alcaldía o bio..."
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <select
+              value={selectedDiscipline}
+              onChange={(e) => setSelectedDiscipline(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="Todas">Todas las disciplinas</option>
+              {DISCIPLINES.map((discipline) => (
+                <option key={discipline} value={discipline}>
+                  {discipline}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {loadingProfiles && (
-            <p className="mt-3 text-sm text-slate-600">Cargando perfiles...</p>
+            <p className="mt-4 text-sm text-slate-600">Cargando perfiles...</p>
           )}
           {profilesError && (
-            <p className="mt-3 text-sm text-red-600">
+            <p className="mt-4 text-sm text-red-600">
               No se pudieron cargar los perfiles: {profilesError}
             </p>
           )}
-          {!loadingProfiles && !profilesError && profiles.length === 0 && (
-            <p className="mt-3 text-sm text-slate-600">
-              Todavía no hay perfiles guardados. Ve a Mi perfil para crear el primero.
+          {!loadingProfiles && !profilesError && filteredProfiles.length === 0 && (
+            <p className="mt-4 text-sm text-slate-600">
+              No hay perfiles que coincidan con ese filtro.
             </p>
           )}
-          {!loadingProfiles && profiles.length > 0 && (
+          {!loadingProfiles && !profilesError && filteredProfiles.length > 0 && (
             <ul className="mt-4 space-y-3">
-              {profiles.map((profile) => (
+              {filteredProfiles.map((profile) => (
                 <li
                   key={profile.id}
                   className="rounded-lg border border-slate-200 p-4"
