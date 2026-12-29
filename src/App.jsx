@@ -42,6 +42,12 @@ function getLevelNumber(level) {
   return map[level] || '01';
 }
 
+function getCardShareUrl(profileId) {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  if (!profileId || profileId === 'preview') return base;
+  return `${base}?card=${encodeURIComponent(profileId)}`;
+}
+
 function AthletePosterCard({
   profile,
   requestsCount = 0,
@@ -63,7 +69,6 @@ function AthletePosterCard({
 
   return (
     <article className="overflow-hidden rounded-[28px] border border-white/10 bg-[#0d0f12] text-white shadow-2xl">
-      {/* Cabecera editorial tipo póster */}
       <div className="relative overflow-hidden border-b border-white/10 bg-[#08090b] px-5 pt-5 pb-4">
         <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.22em] text-zinc-400">
           <span>CombatCV · {profile.role || 'Atleta'}</span>
@@ -90,7 +95,6 @@ function AthletePosterCard({
           </div>
         </div>
 
-        {/* Retrato B/N de alto contraste */}
         <div className="relative mt-4 h-52 w-full overflow-hidden rounded-2xl border border-white/10 bg-[#12151a]">
           {profile.photo_url ? (
             <img
@@ -123,7 +127,6 @@ function AthletePosterCard({
         </div>
       </div>
 
-      {/* Bloques numéricos estilo H Athlete */}
       <div className="grid grid-cols-2 border-b border-white/10 bg-[#111419]">
         <div className="border-r border-white/10 px-5 py-3.5">
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-400">
@@ -145,7 +148,6 @@ function AthletePosterCard({
         </div>
       </div>
 
-      {/* Sub-pestañas limpias */}
       {!compact && (
         <div className="px-5 pt-4">
           <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -192,7 +194,6 @@ function AthletePosterCard({
         </div>
       )}
 
-      {/* Acciones principales */}
       <div className="grid grid-cols-2 gap-2.5 p-5 pt-4">
         <button
           type="button"
@@ -206,7 +207,7 @@ function AthletePosterCard({
           onClick={() => onShare(profile)}
           className="rounded-full border border-white/15 bg-[#171b22] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-100 transition hover:bg-[#222832]"
         >
-          {copiedId === profile.id ? 'Copiada' : 'Compartir'}
+          {copiedId === profile.id ? 'Enlace copiado' : 'Compartir'}
         </button>
       </div>
     </article>
@@ -267,6 +268,16 @@ export default function App() {
       setProfiles(list);
       if (list.length > 0) {
         setTargetProfileId((prev) => prev || list[0].id);
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const cardId = params.get('card');
+      if (cardId) {
+        const match = list.find((p) => String(p.id) === cardId);
+        if (match) {
+          setSelectedProfile(match);
+          setActiveTab('Explorar');
+        }
       }
     }
     setLoadingProfiles(false);
@@ -463,13 +474,36 @@ export default function App() {
   }
 
   async function handleShareCard(profile) {
-    const text = `Carta de combate · ${profile.full_name} (${profile.role || 'Atleta'} · ${profile.primary_discipline} · ${profile.city_zone || 'CDMX'}) — https://combat-cv.vercel.app`;
+    const url = getCardShareUrl(profile.id);
+    const text = `Carta de combate · ${profile.full_name} (${profile.primary_discipline}) — ${url}`;
     try {
-      await navigator.clipboard.writeText(text);
+      if (navigator.share && profile.id !== 'preview') {
+        await navigator.share({
+          title: `CombatCV · ${profile.full_name}`,
+          text: `Carta de combate de ${profile.full_name}`,
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
       setCopiedId(profile.id);
       setTimeout(() => setCopiedId(''), 2200);
     } catch {
-      setCopiedId('');
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopiedId(profile.id);
+        setTimeout(() => setCopiedId(''), 2200);
+      } catch {
+        setCopiedId('');
+      }
+    }
+  }
+
+  function closeModal() {
+    setSelectedProfile(null);
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('card')) {
+      window.history.replaceState({}, '', `${window.location.pathname}`);
     }
   }
 
@@ -536,7 +570,7 @@ export default function App() {
                 Cartas de combate listas para compartir.
               </h2>
               <p className="mt-3 max-w-xl text-sm text-zinc-400">
-                Identidad visual inspirada en fichas de atleta: retrato B/N, números grandes, filtro por disciplina y solicitud de sparring directa.
+                Identidad visual inspirada en fichas de atleta: retrato B/N, números grandes, enlace directo por carta y solicitud de sparring.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <button
@@ -697,4 +731,380 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="grid gap-3 sm
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300">
+                        Disciplina
+                      </label>
+                      <select
+                        value={requestDiscipline}
+                        onChange={(e) => setRequestDiscipline(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      >
+                        {DISCIPLINES.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300">
+                        Zona / gimnasio
+                      </label>
+                      <input
+                        type="text"
+                        value={zoneNote}
+                        onChange={(e) => setZoneNote(e.target.value)}
+                        placeholder="Ej. CDMX · Del Valle"
+                        className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-300">
+                      Mensaje
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={requestMessage}
+                      onChange={(e) => setRequestMessage(e.target.value)}
+                      placeholder="Ej. 5 rounds técnicos el sábado a las 10:00."
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    />
+                  </div>
+
+                  {requestError && (
+                    <p className="text-sm text-rose-400">{requestError}</p>
+                  )}
+                  {requestFeedback && (
+                    <p className="text-sm text-emerald-400">{requestFeedback}</p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={sendingRequest}
+                    className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white disabled:opacity-50"
+                  >
+                    {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
+                  </button>
+                </form>
+              )}
+            </section>
+
+            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-black uppercase tracking-tight text-white">
+                  Solicitudes recientes
+                </h2>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-1.5 text-sm text-white"
+                >
+                  <option value="Todas">Todos los estados</option>
+                  {REQUEST_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {loadingRequests && (
+                <p className="mt-3 text-sm text-zinc-400">Cargando...</p>
+              )}
+              {requestsError && (
+                <p className="mt-3 text-sm text-rose-400">{requestsError}</p>
+              )}
+              {!loadingRequests && !requestsError && filteredRequests.length === 0 && (
+                <p className="mt-3 text-sm text-zinc-400">
+                  No hay solicitudes con ese estado.
+                </p>
+              )}
+
+              <ul className="mt-4 space-y-3">
+                {filteredRequests.map((req) => (
+                  <li
+                    key={req.id}
+                    className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-white/10 bg-[#07080a] p-4"
+                  >
+                    <div>
+                      <p className="font-bold text-white">
+                        {req.requester_name} → {req.target_name}
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        {req.discipline} · {req.zone_note} ·{' '}
+                        <span className="font-semibold text-[#fc4c02]">
+                          {req.status || 'Pendiente'}
+                        </span>
+                      </p>
+                      {req.message && (
+                        <p className="mt-1 text-sm text-zinc-300">{req.message}</p>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={updatingRequestId === req.id}
+                        onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
+                        className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                      >
+                        Aceptar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingRequestId === req.id}
+                        onClick={() => handleUpdateRequestStatus(req.id, 'Rechazada')}
+                        className="rounded-full border border-white/15 bg-[#14181f] px-3.5 py-1.5 text-xs font-semibold text-zinc-200 disabled:opacity-50"
+                      >
+                        Rechazar
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+
+        {activeTab === 'Clasificación' && (
+          <div className="space-y-6">
+            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
+              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+                Ranking por solicitudes de sparring
+              </h2>
+              <ol className="mt-4 space-y-2">
+                {rankingData.map((p, idx) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#07080a] px-4 py-3"
+                  >
+                    <div>
+                      <span className="mr-3 text-lg font-black text-[#fc4c02]">
+                        #{idx + 1}
+                      </span>
+                      <span className="font-bold text-white">{p.full_name}</span>
+                      <span className="ml-2 text-xs text-zinc-400">
+                        {p.primary_discipline} · {p.city_zone}
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-zinc-100">
+                      {p.requestsCount}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
+            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
+              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+                Cartas por disciplina
+              </h2>
+              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                {disciplineCounts.map(([discipline, count]) => (
+                  <li
+                    key={discipline}
+                    className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#07080a] px-4 py-2.5 text-sm"
+                  >
+                    <span className="text-zinc-200">{discipline}</span>
+                    <span className="font-black text-[#fc4c02]">{count}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+
+        {activeTab === 'Mi perfil' && (
+          <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
+              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+                Arma tu carta de combate
+              </h2>
+              <form onSubmit={handleCreateProfile} className="mt-4 space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300">
+                    Nombre completo
+                  </label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Ej. Durga"
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-300">
+                      Rol
+                    </label>
+                    <select
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    >
+                      {ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-300">
+                      Nivel
+                    </label>
+                    <select
+                      value={skillLevel}
+                      onChange={(e) => setSkillLevel(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    >
+                      {SKILL_LEVELS.map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {lvl}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-300">
+                      Disciplina principal
+                    </label>
+                    <select
+                      value={primaryDiscipline}
+                      onChange={(e) => setPrimaryDiscipline(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    >
+                      {DISCIPLINES.map((discipline) => (
+                        <option key={discipline} value={discipline}>
+                          {discipline}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-300">
+                      Zona / Alcaldía
+                    </label>
+                    <input
+                      type="text"
+                      value={cityZone}
+                      onChange={(e) => setCityZone(e.target.value)}
+                      placeholder="Ej. CDMX · Tlalpan"
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300">
+                    Foto deportiva (URL opcional)
+                  </label>
+                  <input
+                    type="url"
+                    value={photoUrl}
+                    onChange={(e) => setPhotoUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300">
+                    Bio / horarios / disponibilidad
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="Ej. Disponible para sparring técnico mañanas o tardes."
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  />
+                </div>
+
+                {saveError && <p className="text-sm text-rose-400">{saveError}</p>}
+                {saveMessage && (
+                  <p className="text-sm text-emerald-400">{saveMessage}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="w-full rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white disabled:opacity-50"
+                >
+                  {saving ? 'Guardando carta...' : 'Guardar carta de combate'}
+                </button>
+              </form>
+            </section>
+
+            <div className="space-y-3">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+                Vista previa en vivo
+              </p>
+              <AthletePosterCard
+                profile={previewProfile}
+                requestsCount={0}
+                onSparrow={() => setActiveTab('Encuentros')}
+                onShare={handleShareCard}
+                copiedId={copiedId}
+              />
+            </div>
+          </div>
+        )}
+      </main>
+
+      {selectedProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur"
+          onClick={closeModal}
+        >
+          <div
+            className="w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="rounded-full border border-white/20 bg-black px-3 py-1 text-xs font-bold uppercase tracking-wider text-white"
+              >
+                Cerrar
+              </button>
+            </div>
+            <AthletePosterCard
+              profile={selectedProfile}
+              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
+              onSparrow={startRequestForProfile}
+              onShare={handleShareCard}
+              copiedId={copiedId}
+            />
+          </div>
+        </div>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-white/10 bg-[#07080a]/95 px-1 py-1.5 backdrop-blur md:hidden">
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-xl py-2 text-[11px] font-bold ${
+              activeTab === tab.id
+                ? 'bg-white text-black'
+                : 'text-zinc-400'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
