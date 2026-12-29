@@ -774,7 +774,7 @@ export default function App() {
                 CombatCV
               </h1>
               <p className="text-[10px] uppercase tracking-[0.2em] text-zinc-400">
-                CDMX · Strava × LinkedIn
+                CDMX · Red de Combate
               </p>
             </div>
           </button>
@@ -820,7 +820,7 @@ export default function App() {
                 El currículum vivo y el tablero de entrenamiento de los deportes de combate.
               </h2>
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-                Combina la constancia de entrenamiento de Strava con la red profesional de LinkedIn: cada atleta, coach o gimnasio tiene su carta de combate compartible, publica actividad real en el tablero y coordina sparring en CDMX.
+                Cada atleta, coach o gimnasio tiene su carta de combate compartible, publica actividad real en el tablero y coordina sparring en CDMX.
               </p>
 
               <div className="mt-6 flex flex-wrap gap-3">
