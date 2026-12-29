@@ -51,173 +51,161 @@ function getLevelNumber(level) {
   return map[level] || '01';
 }
 
+function getMedalLabel(level) {
+  const map = {
+    Principiante: 'Medalla Marfil',
+    Intermedio: 'Medalla Bronce',
+    Avanzado: 'Medalla Plata',
+    Competidor: 'Medalla Oro',
+    Profesional: 'Medalla Rainbow',
+  };
+  return map[level] || 'Medalla Marfil';
+}
+
 function getCardShareUrl(profileId) {
   const base = `${window.location.origin}${window.location.pathname}`;
   if (!profileId || profileId === 'preview') return base;
   return `${base}?card=${encodeURIComponent(profileId)}`;
 }
 
-function AthletePosterCard({
-  profile,
-  requestsCount = 0,
-  postsCount = 0,
-  canManage = false,
-  isMine = false,
-  onOpen,
-  onSparrow,
-  onShare,
-  onEdit,
-  onDelete,
-  copiedId,
-  compact = false,
-}) {
-  const [subTab, setSubTab] = useState('Overview');
+function AvatarBadge({ profile, size = 'md' }) {
   const initials = (profile.full_name || 'CC')
     .split(' ')
     .slice(0, 2)
     .map((w) => w[0])
     .join('')
     .toUpperCase();
+  const dims = size === 'sm' ? 'h-14 w-14 text-base' : 'h-16 w-16 text-lg';
 
+  if (profile.photo_url) {
+    return (
+      <img
+        src={profile.photo_url}
+        alt={profile.full_name}
+        className={`${dims} shrink-0 rounded-full border-2 border-[#c6a769] object-cover object-top grayscale contrast-125`}
+      />
+    );
+  }
+  return (
+    <div
+      className={`${dims} flex shrink-0 items-center justify-center rounded-full border-2 border-[#c6a769] bg-[#161513] font-black text-[#f7f3ea]`}
+    >
+      {initials}
+    </div>
+  );
+}
+
+function CombatPosterCard({
+  profile,
+  requestsCount = 0,
+  postsCount = 0,
+  canManage = false,
+  isMine = false,
+  onSparrow,
+  onShare,
+  onEdit,
+  onDelete,
+  copiedId,
+}) {
   const levelCode = getLevelNumber(profile.skill_level);
+  const medal = getMedalLabel(profile.skill_level);
+  const codeTag = `COMBAT-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
 
   return (
-    <article className="overflow-hidden rounded-[28px] border border-white/10 bg-[#0d0f12] text-white shadow-2xl">
-      <div className="relative overflow-hidden border-b border-white/10 bg-[#08090b] px-5 pt-5 pb-4">
-        <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
-          <span>
-            {profile.role || 'Atleta'}
-            {isMine ? ' · TU CARTA' : ''}
+    <article className="mx-auto w-full max-w-md rounded-[28px] border border-[#dfd2b8] bg-[#f7f2e7] p-4 text-[#161513] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+      {/* Cabecera estilo ficha de combate */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#161513] text-sm font-black text-[#f7f2e7]">
+            {(profile.full_name || 'C')[0].toUpperCase()}
           </span>
-          <span className="text-[#fc4c02]">{profile.primary_discipline}</span>
+          <span className="rounded-full bg-[#161513] px-3.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#f7f2e7]">
+            {(profile.skill_level || 'Iniciado')} · {medal}
+          </span>
         </div>
+        {isMine && (
+          <span className="rounded-full border border-[#161513]/20 bg-white/80 px-2.5 py-1 text-[10px] font-bold uppercase text-[#161513]">
+            Tu carta
+          </span>
+        )}
+      </div>
 
-        <div className="relative mt-4 grid grid-cols-[1fr_auto] items-end gap-3">
+      {/* Fotografía principal en B/N con contador inferior */}
+      <div className="relative mt-3.5 aspect-[4/5] w-full overflow-hidden rounded-[22px] border border-[#d6c7aa] bg-[#1e1d1a]">
+        {profile.photo_url ? (
+          <img
+            src={profile.photo_url}
+            alt={profile.full_name}
+            className="h-full w-full object-cover object-top grayscale contrast-125"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-[#181715]">
+            <span className="text-7xl font-black tracking-tight text-[#f7f2e7]/20">
+              {(profile.full_name || 'CC').slice(0, 2).toUpperCase()}
+            </span>
+          </div>
+        )}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+        <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between text-white">
           <div>
-            <p className="text-[11px] font-medium text-zinc-400">
-              {profile.city_zone || 'CDMX'}
+            <p className="text-4xl font-black leading-none tracking-tight">
+              {postsCount}
             </p>
-            <h3 className="mt-0.5 text-3xl font-black uppercase leading-[0.92] tracking-tighter text-white sm:text-4xl">
-              {profile.full_name}
-            </h3>
+            <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.2em] text-white/85">
+              Entrenamientos
+            </p>
           </div>
-
-          <div className="text-right">
-            <span className="block text-[10px] uppercase tracking-[0.2em] text-zinc-500">
-              LVL
-            </span>
-            <span className="text-4xl font-black leading-none tracking-tighter text-white/90">
-              {levelCode}
-            </span>
-          </div>
-        </div>
-
-        <div className="relative mt-4 h-52 w-full overflow-hidden rounded-2xl border border-white/10 bg-[#12151a]">
-          {profile.photo_url ? (
-            <img
-              src={profile.photo_url}
-              alt={profile.full_name}
-              className="h-full w-full object-cover object-top grayscale contrast-125"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_top,#242933_0%,#0b0d10_75%)]">
-              <span className="text-7xl font-black tracking-tighter text-white/15">
-                {initials}
-              </span>
-            </div>
-          )}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090b] via-transparent to-transparent" />
-          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-            <span className="rounded-full border border-white/15 bg-black/75 px-3 py-1 text-[11px] font-semibold text-zinc-200 backdrop-blur">
-              {profile.skill_level || 'Principiante'}
-            </span>
-            {onOpen && (
-              <button
-                type="button"
-                onClick={() => onOpen(profile)}
-                className="rounded-full bg-white px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-black transition hover:bg-zinc-200"
-              >
-                Abrir ficha
-              </button>
-            )}
-          </div>
+          <span className="rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold uppercase tracking-wider backdrop-blur">
+            LVL {levelCode}
+          </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 border-b border-white/10 bg-[#111419] text-center">
-        <div className="border-r border-white/10 px-2 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+      {/* Bloque oscuro de métricas */}
+      <div className="mt-3.5 grid grid-cols-2 rounded-[20px] bg-[#161513] py-3.5 text-center text-[#f7f2e7]">
+        <div className="border-r border-white/15 px-3">
+          <p className="text-lg font-black text-[#f3d18a]">{requestsCount}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
             Sparrings
           </p>
-          <p className="mt-0.5 text-xl font-black text-white">{requestsCount}</p>
         </div>
-        <div className="border-r border-white/10 px-2 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-            Posts
+        <div className="px-3">
+          <p className="truncate text-base font-black text-[#f3d18a]">
+            {profile.city_zone || 'CDMX'}
           </p>
-          <p className="mt-0.5 text-xl font-black text-white">{postsCount}</p>
-        </div>
-        <div className="px-2 py-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-            Estado
-          </p>
-          <p className="mt-1 truncate px-1 text-xs font-extrabold uppercase text-[#fc4c02]">
-            {profile.approval_status || 'pending'}
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+            Base
           </p>
         </div>
       </div>
 
-      {!compact && (
-        <div className="px-5 pt-4">
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {['Overview', 'Bio', 'Sparring'].map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setSubTab(item)}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider transition ${
-                  subTab === item
-                    ? 'bg-white text-black'
-                    : 'border border-white/10 bg-[#161a20] text-zinc-400 hover:text-white'
-                }`}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
+      {/* Identidad y bio debajo */}
+      <div className="mt-4 text-center">
+        <h3 className="text-2xl font-black tracking-tight text-[#161513]">
+          {profile.full_name}
+        </h3>
+        <p className="mt-0.5 text-xs font-medium text-[#6f6758]">
+          {codeTag} · {medal} · {profile.primary_discipline}
+        </p>
+        {profile.bio && (
+          <p className="mt-2.5 rounded-2xl border border-[#e3d7be] bg-[#fbf8f1] px-3.5 py-2.5 text-xs leading-relaxed text-[#3a352c]">
+            {profile.bio}
+          </p>
+        )}
+      </div>
 
-          <div className="mt-3 min-h-[72px] rounded-2xl border border-white/10 bg-[#12161c] p-3.5 text-sm text-zinc-300">
-            {subTab === 'Overview' && (
-              <p className="text-white">
-                {profile.role || 'Atleta'} · {profile.primary_discipline} ·{' '}
-                {profile.skill_level || 'Principiante'}
-              </p>
-            )}
-            {subTab === 'Bio' && (
-              <p className="leading-relaxed text-zinc-300">
-                {profile.bio || 'Disponible para entrenar y hacer sparring en CDMX.'}
-              </p>
-            )}
-            {subTab === 'Sparring' && (
-              <p className="leading-relaxed text-zinc-300">
-                Envía una solicitud de sparring o comparte el enlace directo de esta carta.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      <div className="space-y-2 p-5 pt-4">
-        <div className="grid grid-cols-2 gap-2.5">
+      {/* Acciones */}
+      <div className="mt-4 space-y-2">
+        <div className="grid grid-cols-2 gap-2">
           {isMine ? (
-            <div className="flex items-center justify-center rounded-full border border-white/10 bg-[#12161c] px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+            <div className="flex items-center justify-center rounded-full border border-[#d6c7aa] bg-[#ece3d1] px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#6f6758]">
               Tu carta
             </div>
           ) : (
             <button
               type="button"
               onClick={() => onSparrow(profile)}
-              className="rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#e04300]"
+              className="rounded-full bg-[#161513] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-[#f7f2e7] transition hover:bg-[#2c2a26]"
             >
               Pedir sparring
             </button>
@@ -225,9 +213,9 @@ function AthletePosterCard({
           <button
             type="button"
             onClick={() => onShare(profile)}
-            className="rounded-full border border-white/15 bg-[#171b22] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-100 transition hover:bg-[#222832]"
+            className="rounded-full border border-[#161513]/25 bg-white px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#161513] transition hover:bg-[#efe7d6]"
           >
-            {copiedId === profile.id ? 'Enlace copiado' : 'Compartir'}
+            {copiedId === profile.id ? 'Copiada' : 'Compartir'}
           </button>
         </div>
 
@@ -237,7 +225,7 @@ function AthletePosterCard({
               <button
                 type="button"
                 onClick={() => onEdit(profile)}
-                className="rounded-full border border-white/15 bg-[#12161c] px-3 py-1.5 text-[11px] font-semibold text-zinc-200 hover:border-white/30"
+                className="rounded-full border border-[#161513]/20 bg-[#efe7d6] px-3 py-1.5 text-[11px] font-bold text-[#161513]"
               >
                 Editar carta
               </button>
@@ -246,7 +234,7 @@ function AthletePosterCard({
               <button
                 type="button"
                 onClick={() => onDelete(profile)}
-                className="rounded-full border border-rose-500/30 bg-rose-950/30 px-3 py-1.5 text-[11px] font-semibold text-rose-300 hover:bg-rose-950/60"
+                className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700"
               >
                 Borrar
               </button>
@@ -255,6 +243,63 @@ function AthletePosterCard({
         )}
       </div>
     </article>
+  );
+}
+
+function CommunityRowCard({
+  profile,
+  requestsCount = 0,
+  postsCount = 0,
+  isMine = false,
+  onOpen,
+}) {
+  const isFeatured = profile.skill_level === 'Profesional';
+  const medal = getMedalLabel(profile.skill_level);
+  const codeTag = `COMBAT-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(profile)}
+      className={`w-full rounded-[22px] border p-4 text-left transition hover:-translate-y-0.5 ${
+        isFeatured
+          ? 'border-[#5a9d96] bg-gradient-to-r from-[#1a2426] via-[#203638] to-[#2a2736] text-[#f7f2e7] shadow-lg'
+          : 'border-[#e0d4bc] bg-[#fbf8f1] text-[#161513] shadow-sm'
+      }`}
+    >
+      <div className="flex items-center gap-3.5">
+        <AvatarBadge profile={profile} size="sm" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-base font-black">{profile.full_name}</p>
+            {isMine && (
+              <span className="rounded-full bg-[#161513] px-2 py-0.5 text-[10px] font-bold uppercase text-[#f3d18a]">
+                Tú
+              </span>
+            )}
+          </div>
+          <p
+            className={`truncate text-xs ${
+              isFeatured ? 'text-white/75' : 'text-[#6f6758]'
+            }`}
+          >
+            {codeTag} · {medal} · {profile.primary_discipline}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3.5 grid grid-cols-3 rounded-[14px] bg-[#161513] px-2 py-2.5 text-center text-xs font-bold text-[#f7f2e7]">
+        <span className="truncate">{postsCount} ent.</span>
+        <span className="truncate border-x border-white/15">
+          {requestsCount} spar.
+        </span>
+        <span className="truncate text-[#f3d18a]">
+          {profile.approval_status === 'approved'
+            ? profile.skill_level || 'Activo'
+            : profile.approval_status || 'Pendiente'}
+        </span>
+      </div>
+    </button>
   );
 }
 
@@ -841,23 +886,23 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07080a] pb-24 text-zinc-100 md:pb-12">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#07080a]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5">
+    <div className="min-h-screen bg-[#f4efe4] pb-24 text-[#161513] md:pb-12">
+      <header className="sticky top-0 z-30 border-b border-[#e0d4bc] bg-[#fbf8f1]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
           <button
             type="button"
             onClick={() => setActiveTab('Inicio')}
-            className="flex items-center gap-3 text-left"
+            className="flex items-center gap-2.5 text-left"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-sm font-black text-black">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#161513] text-sm font-black text-[#f7f2e7]">
               CC
             </div>
             <div>
-              <h1 className="text-base font-black uppercase tracking-wider text-white">
+              <h1 className="text-base font-black uppercase tracking-wider text-[#161513]">
                 CombatCV
               </h1>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-zinc-400">
-                CDMX · Red de Combate
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f6758]">
+                CDMX · Comunidad
               </p>
             </div>
           </button>
@@ -868,10 +913,10 @@ export default function App() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider transition ${
                   activeTab === tab.id
-                    ? 'bg-white text-black'
-                    : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                    ? 'bg-[#161513] text-[#f7f2e7]'
+                    : 'text-[#6f6758] hover:bg-[#ebe2d0] hover:text-[#161513]'
                 }`}
               >
                 {tab.label}
@@ -881,61 +926,59 @@ export default function App() {
 
           <div className="flex items-center gap-2">
             {isAdmin && (
-              <span className="rounded-full bg-[#fc4c02] px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white">
-                Admin Total
+              <span className="rounded-full bg-[#161513] px-2.5 py-1 text-[10px] font-black uppercase text-[#f3d18a]">
+                Admin
               </span>
             )}
-            <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-bold text-zinc-200">
-              {visibleCommunityProfiles.length} cartas
+            <span className="rounded-full border border-[#d6c7aa] bg-[#f7f2e7] px-3 py-1 text-[11px] font-bold text-[#161513]">
+              {visibleCommunityProfiles.length}
             </span>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-6">
+      <main className="mx-auto max-w-4xl px-4 pt-5">
         {activeTab === 'Inicio' && (
-          <section className="rounded-[28px] border border-white/10 bg-gradient-to-br from-[#14181f] via-[#0d0f12] to-[#07080a] p-6 sm:p-10">
-            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#fc4c02]">
-              Qué es CombatCV
+          <section className="rounded-[26px] border border-[#e0d4bc] bg-[#fbf8f1] p-6 sm:p-8">
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#8d7443]">
+              Unidos en combate
             </p>
-            <h2 className="mt-2 max-w-3xl text-3xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-5xl">
-              Una carta por correo, validación admin y sparring en CDMX.
+            <h2 className="mt-2 text-3xl font-black tracking-tight text-[#161513] sm:text-4xl">
+              Cartas de combate, tablero y sparring en CDMX.
             </h2>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-              Al registrarte se crea tu carta en estado pendiente hasta que el administrador la valide. Solo puedes editar tu carta; el administrador general controla todo.
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c5447]">
+              Cada correo registra y vincula una única carta en espera de validación del administrador. Revisa la comunidad en fila, publica entrenamientos y coordina encuentros.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => setActiveTab('Comunidad')}
-                className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white"
+                className="rounded-full bg-[#161513] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#f7f2e7]"
               >
                 Ver comunidad
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab('Tablero')}
+                className="rounded-full border border-[#161513]/20 bg-white px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#161513]"
+              >
+                Tablero
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('Mi carta')}
-                className="rounded-full bg-white px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black"
+                className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#161513]"
               >
                 {sessionUser ? 'Mi carta' : 'Registro / Acceso'}
               </button>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('Admin')}
-                  className="rounded-full border border-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-[#fc4c02]"
-                >
-                  Panel Admin
-                </button>
-              )}
             </div>
           </section>
         )}
 
         {activeTab === 'Tablero' && (
           <div className="space-y-4">
-            <div className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-5">
-              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+            <div className="rounded-[24px] border border-[#e0d4bc] bg-[#fbf8f1] p-5">
+              <h2 className="text-lg font-black uppercase tracking-tight">
                 Tablero de actividad
               </h2>
               <form onSubmit={handleCreatePost} className="mt-3 space-y-3">
@@ -945,12 +988,12 @@ export default function App() {
                     value={postAuthor || myProfile?.full_name || ''}
                     onChange={(e) => setPostAuthor(e.target.value)}
                     placeholder="Nombre o gym"
-                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                   />
                   <select
                     value={postType}
                     onChange={(e) => setPostType(e.target.value)}
-                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                   >
                     {ACTIVITY_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -963,7 +1006,7 @@ export default function App() {
                     value={postZone}
                     onChange={(e) => setPostZone(e.target.value)}
                     placeholder="Zona (CDMX)"
-                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                   />
                 </div>
                 <textarea
@@ -971,13 +1014,15 @@ export default function App() {
                   value={postContent}
                   onChange={(e) => setPostContent(e.target.value)}
                   placeholder="Comparte tu sesión, rounds o convocatoria..."
-                  className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                 />
-                {postFeedback && <p className="text-xs text-[#fc4c02]">{postFeedback}</p>}
+                {postFeedback && (
+                  <p className="text-xs font-bold text-[#8d7443]">{postFeedback}</p>
+                )}
                 <button
                   type="submit"
                   disabled={posting}
-                  className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white"
+                  className="rounded-full bg-[#161513] px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#f7f2e7]"
                 >
                   {posting ? 'Publicando...' : 'Publicar'}
                 </button>
@@ -987,25 +1032,25 @@ export default function App() {
             {posts.map((post) => (
               <article
                 key={post.id}
-                className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-5"
+                className="rounded-[22px] border border-[#e0d4bc] bg-[#fbf8f1] p-5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="font-bold text-white">{post.author_name}</p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="font-black text-[#161513]">{post.author_name}</p>
+                    <p className="text-xs text-[#6f6758]">
                       {post.discipline} · {post.zone_note}
                     </p>
                   </div>
-                  <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-[#fc4c02]">
+                  <span className="rounded-full bg-[#161513] px-3 py-1 text-[10px] font-bold uppercase text-[#f3d18a]">
                     {post.activity_type}
                   </span>
                 </div>
-                <p className="mt-3 text-sm text-zinc-200">{post.content}</p>
-                <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
+                <p className="mt-3 text-sm text-[#3a352c]">{post.content}</p>
+                <div className="mt-3 flex items-center justify-between border-t border-[#e0d4bc] pt-3">
                   <button
                     type="button"
                     onClick={() => handleKudos(post)}
-                    className="rounded-full border border-white/15 bg-[#14181f] px-3.5 py-1.5 text-xs font-bold text-white"
+                    className="rounded-full border border-[#161513]/20 bg-white px-3.5 py-1.5 text-xs font-bold"
                   >
                     Apoyo · {post.kudos_count || 0}
                   </button>
@@ -1013,7 +1058,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => handleDeletePost(post)}
-                      className="text-xs font-semibold text-rose-400"
+                      className="text-xs font-bold text-rose-700"
                     >
                       Borrar post
                     </button>
@@ -1025,20 +1070,26 @@ export default function App() {
         )}
 
         {activeTab === 'Comunidad' && (
-          <section className="space-y-5">
-            <div className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-4">
-              <div className="grid gap-2.5 sm:grid-cols-3">
+          <section className="space-y-4">
+            <div className="rounded-[24px] border border-[#e0d4bc] bg-[#fbf8f1] p-4">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#8d7443]">
+                Unidos en combate
+              </p>
+              <h2 className="text-2xl font-black tracking-tight">
+                Comunidad CombatCV
+              </h2>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar nombre, zona o bio..."
-                  className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  placeholder="Buscar por nombre, zona o bio..."
+                  className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                 />
                 <select
                   value={selectedDiscipline}
                   onChange={(e) => setSelectedDiscipline(e.target.value)}
-                  className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                 >
                   <option value="Todas">Todas las disciplinas</option>
                   {DISCIPLINES.map((d) => (
@@ -1050,7 +1101,7 @@ export default function App() {
                 <select
                   value={selectedRole}
                   onChange={(e) => setSelectedRole(e.target.value)}
-                  className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                 >
                   <option value="Todos">Todos los roles</option>
                   {ROLES.map((r) => (
@@ -1062,24 +1113,22 @@ export default function App() {
               </div>
             </div>
 
-            {loadingProfiles && <p className="text-sm text-zinc-400">Cargando...</p>}
-            {profilesError && <p className="text-sm text-rose-400">{profilesError}</p>}
+            {loadingProfiles && (
+              <p className="text-sm text-[#6f6758]">Cargando cartas...</p>
+            )}
+            {profilesError && (
+              <p className="text-sm text-rose-700">{profilesError}</p>
+            )}
 
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-3">
               {filteredProfiles.map((profile) => (
-                <AthletePosterCard
+                <CommunityRowCard
                   key={profile.id}
                   profile={profile}
                   requestsCount={requestsCountByProfile[profile.id] || 0}
                   postsCount={postsCountByProfile[profile.id] || 0}
-                  canManage={canManageProfile(profile)}
                   isMine={Boolean(sessionUser && profile.user_id === sessionUser.id)}
                   onOpen={(p) => setSelectedProfile(p)}
-                  onSparrow={startRequestForProfile}
-                  onShare={handleShareCard}
-                  onEdit={handleStartEdit}
-                  onDelete={handleDeleteProfile}
-                  copiedId={copiedId}
                 />
               ))}
             </div>
@@ -1087,13 +1136,11 @@ export default function App() {
         )}
 
         {activeTab === 'Encuentros' && (
-          <div className="space-y-6">
-            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
-              <h2 className="text-lg font-black uppercase text-white">
-                Solicitar sparring
-              </h2>
+          <div className="space-y-5">
+            <section className="rounded-[24px] border border-[#e0d4bc] bg-[#fbf8f1] p-6">
+              <h2 className="text-lg font-black uppercase">Solicitar sparring</h2>
               {availableTargets.length === 0 ? (
-                <p className="mt-3 text-sm text-zinc-400">
+                <p className="mt-3 text-sm text-[#6f6758]">
                   No hay otros perfiles aprobados disponibles para sparring todavía.
                 </p>
               ) : (
@@ -1104,12 +1151,12 @@ export default function App() {
                       value={requesterName || myProfile?.full_name || ''}
                       onChange={(e) => setRequesterName(e.target.value)}
                       placeholder="Tu nombre"
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                     />
                     <select
                       value={targetProfileId}
                       onChange={(e) => setTargetProfileId(e.target.value)}
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                     >
                       {availableTargets.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1122,7 +1169,7 @@ export default function App() {
                     <select
                       value={requestDiscipline}
                       onChange={(e) => setRequestDiscipline(e.target.value)}
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                     >
                       {DISCIPLINES.map((d) => (
                         <option key={d} value={d}>
@@ -1135,7 +1182,7 @@ export default function App() {
                       value={zoneNote}
                       onChange={(e) => setZoneNote(e.target.value)}
                       placeholder="Zona / gimnasio"
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                     />
                   </div>
                   <textarea
@@ -1143,16 +1190,22 @@ export default function App() {
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
                     placeholder="Mensaje..."
-                    className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                   />
-                  {requestError && <p className="text-sm text-rose-400">{requestError}</p>}
+                  {requestError && (
+                    <p className="text-sm font-semibold text-rose-700">
+                      {requestError}
+                    </p>
+                  )}
                   {requestFeedback && (
-                    <p className="text-sm text-emerald-400">{requestFeedback}</p>
+                    <p className="text-sm font-semibold text-emerald-700">
+                      {requestFeedback}
+                    </p>
                   )}
                   <button
                     type="submit"
                     disabled={sendingRequest}
-                    className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase text-white"
+                    className="rounded-full bg-[#161513] px-5 py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]"
                   >
                     {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
                   </button>
@@ -1160,13 +1213,13 @@ export default function App() {
               )}
             </section>
 
-            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
+            <section className="rounded-[24px] border border-[#e0d4bc] bg-[#fbf8f1] p-6">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-black uppercase text-white">Solicitudes</h2>
+                <h2 className="text-lg font-black uppercase">Solicitudes</h2>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-1.5 text-sm text-white"
+                  className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-1.5 text-sm"
                 >
                   <option value="Todas">Todos los estados</option>
                   {REQUEST_STATUSES.map((st) => (
@@ -1176,21 +1229,17 @@ export default function App() {
                   ))}
                 </select>
               </div>
-              {requestError && <p className="mt-2 text-sm text-rose-400">{requestError}</p>}
-              {requestFeedback && (
-                <p className="mt-2 text-sm text-emerald-400">{requestFeedback}</p>
-              )}
               <ul className="mt-4 space-y-3">
                 {filteredRequests.map((req) => (
                   <li
                     key={req.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#07080a] p-4"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e0d4bc] bg-white p-4"
                   >
                     <div>
-                      <p className="font-bold text-white">
+                      <p className="font-bold">
                         {req.requester_name} → {req.target_name}
                       </p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-[#6f6758]">
                         {req.discipline} · {req.status || 'Pendiente'}
                       </p>
                     </div>
@@ -1199,7 +1248,7 @@ export default function App() {
                         type="button"
                         disabled={busyActionId === req.id}
                         onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
-                        className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                        className="rounded-full bg-[#161513] px-3.5 py-1.5 text-xs font-bold text-[#f3d18a]"
                       >
                         Aceptar
                       </button>
@@ -1207,7 +1256,7 @@ export default function App() {
                         type="button"
                         disabled={busyActionId === req.id}
                         onClick={() => handleUpdateRequestStatus(req.id, 'Rechazada')}
-                        className="rounded-full border border-white/15 bg-[#14181f] px-3.5 py-1.5 text-xs font-semibold text-zinc-200 disabled:opacity-50"
+                        className="rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3.5 py-1.5 text-xs font-semibold"
                       >
                         Rechazar
                       </button>
@@ -1221,7 +1270,7 @@ export default function App() {
 
         {activeTab === 'Mi carta' && (
           <div className="space-y-6">
-            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
+            <section className="rounded-[24px] border border-[#e0d4bc] bg-[#fbf8f1] p-6">
               {!sessionUser ? (
                 <div>
                   <div className="flex gap-2">
@@ -1229,7 +1278,9 @@ export default function App() {
                       type="button"
                       onClick={() => setAuthMode('login')}
                       className={`rounded-full px-4 py-1.5 text-xs font-bold uppercase ${
-                        authMode === 'login' ? 'bg-white text-black' : 'bg-[#14181f] text-zinc-300'
+                        authMode === 'login'
+                          ? 'bg-[#161513] text-[#f7f2e7]'
+                          : 'bg-white text-[#6f6758]'
                       }`}
                     >
                       Iniciar sesión
@@ -1238,32 +1289,36 @@ export default function App() {
                       type="button"
                       onClick={() => setAuthMode('register')}
                       className={`rounded-full px-4 py-1.5 text-xs font-bold uppercase ${
-                        authMode === 'register' ? 'bg-white text-black' : 'bg-[#14181f] text-zinc-300'
+                        authMode === 'register'
+                          ? 'bg-[#161513] text-[#f7f2e7]'
+                          : 'bg-white text-[#6f6758]'
                       }`}
                     >
                       Registrarse
                     </button>
                   </div>
-
-                  <form onSubmit={handleAuthSubmit} className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <form
+                    onSubmit={handleAuthSubmit}
+                    className="mt-4 grid gap-3 sm:grid-cols-3"
+                  >
                     <input
                       type="email"
                       value={authEmail}
                       onChange={(e) => setAuthEmail(e.target.value)}
                       placeholder="tu@correo.com"
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                     />
                     <input
                       type="password"
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
                       placeholder="Contraseña (mín. 6)"
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                     />
                     <button
                       type="submit"
                       disabled={authBusy}
-                      className="rounded-full bg-[#fc4c02] px-4 py-2 text-xs font-black uppercase text-white"
+                      className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]"
                     >
                       {authBusy
                         ? 'Procesando...'
@@ -1272,20 +1327,26 @@ export default function App() {
                         : 'Entrar'}
                     </button>
                   </form>
-                  {authError && <p className="mt-2 text-sm text-rose-400">{authError}</p>}
+                  {authError && (
+                    <p className="mt-2 text-sm font-semibold text-rose-700">
+                      {authError}
+                    </p>
+                  )}
                   {authMessage && (
-                    <p className="mt-2 text-sm text-emerald-400">{authMessage}</p>
+                    <p className="mt-2 text-sm font-semibold text-emerald-700">
+                      {authMessage}
+                    </p>
                   )}
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm font-bold text-white">{sessionUser.email}</p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="font-bold">{sessionUser.email}</p>
+                    <p className="text-xs text-[#6f6758]">
                       {isAdmin
-                        ? 'Administrador General activo: control total de perfiles y validaciones.'
+                        ? 'Administrador General activo.'
                         : myProfile?.approval_status === 'approved'
-                        ? 'Tu perfil está aprobado. Solo puedes editar tu carta.'
+                        ? 'Perfil aprobado. Solo puedes editar tu carta.'
                         : 'Tu perfil ha sido creado, ahora espera a que un administrador te valide.'}
                     </p>
                   </div>
@@ -1294,7 +1355,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleStartEdit(myProfile)}
-                        className="rounded-full bg-white px-4 py-2 text-xs font-black uppercase text-black"
+                        className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]"
                       >
                         Editar mi carta
                       </button>
@@ -1302,7 +1363,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="rounded-full border border-white/15 bg-[#14181f] px-4 py-2 text-xs font-bold text-white"
+                      className="rounded-full border border-[#161513]/20 bg-white px-4 py-2 text-xs font-bold"
                     >
                       Cerrar sesión
                     </button>
@@ -1312,9 +1373,9 @@ export default function App() {
             </section>
 
             {sessionUser && (editingId || !myProfile || isAdmin) && (
-              <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-                <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
-                  <h2 className="text-lg font-black uppercase text-white">
+              <div className="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-start">
+                <section className="rounded-[24px] border border-[#e0d4bc] bg-[#fbf8f1] p-6">
+                  <h2 className="text-lg font-black uppercase">
                     {editingId ? 'Editar carta' : 'Completar mi carta'}
                   </h2>
                   <form onSubmit={handleSaveProfile} className="mt-4 space-y-3.5">
@@ -1323,13 +1384,13 @@ export default function App() {
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Nombre completo"
-                      className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                     />
                     <div className="grid gap-3 sm:grid-cols-2">
                       <select
                         value={role}
                         onChange={(e) => setRole(e.target.value)}
-                        className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -1340,7 +1401,7 @@ export default function App() {
                       <select
                         value={skillLevel}
                         onChange={(e) => setSkillLevel(e.target.value)}
-                        className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                       >
                         {SKILL_LEVELS.map((lvl) => (
                           <option key={lvl} value={lvl}>
@@ -1353,7 +1414,7 @@ export default function App() {
                       <select
                         value={primaryDiscipline}
                         onChange={(e) => setPrimaryDiscipline(e.target.value)}
-                        className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                       >
                         {DISCIPLINES.map((d) => (
                           <option key={d} value={d}>
@@ -1366,22 +1427,22 @@ export default function App() {
                         value={cityZone}
                         onChange={(e) => setCityZone(e.target.value)}
                         placeholder="Zona (CDMX)"
-                        className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                       />
                     </div>
-                    <div className="space-y-2 rounded-2xl border border-white/10 bg-[#07080a] p-3.5">
+                    <div className="space-y-2 rounded-2xl border border-[#d6c7aa] bg-white p-3.5">
                       <input
                         type="file"
                         accept="image/*"
                         onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                        className="block w-full text-xs text-zinc-300"
+                        className="block w-full text-xs"
                       />
                       <input
                         type="url"
                         value={photoUrl}
                         onChange={(e) => setPhotoUrl(e.target.value)}
                         placeholder="O URL de foto (opcional)"
-                        className="w-full rounded-xl border border-white/10 bg-[#0d0f12] px-3 py-1.5 text-xs text-white"
+                        className="w-full rounded-xl border border-[#e0d4bc] bg-[#fbf8f1] px-3 py-1.5 text-xs"
                       />
                     </div>
                     <textarea
@@ -1389,16 +1450,22 @@ export default function App() {
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       placeholder="Bio, horarios y disponibilidad..."
-                      className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3.5 py-2 text-sm"
                     />
-                    {saveError && <p className="text-sm text-rose-400">{saveError}</p>}
+                    {saveError && (
+                      <p className="text-sm font-semibold text-rose-700">
+                        {saveError}
+                      </p>
+                    )}
                     {saveMessage && (
-                      <p className="text-sm text-emerald-400">{saveMessage}</p>
+                      <p className="text-sm font-semibold text-emerald-700">
+                        {saveMessage}
+                      </p>
                     )}
                     <button
                       type="submit"
                       disabled={saving || uploadingPhoto}
-                      className="w-full rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase text-white"
+                      className="w-full rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]"
                     >
                       {uploadingPhoto
                         ? 'Subiendo foto...'
@@ -1411,50 +1478,46 @@ export default function App() {
                   </form>
                 </section>
 
-                <div className="space-y-3">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
-                    Vista previa
-                  </p>
-                  <AthletePosterCard
-                    profile={previewProfile}
-                    requestsCount={editingId ? requestsCountByProfile[editingId] || 0 : 0}
-                    postsCount={editingId ? postsCountByProfile[editingId] || 0 : 0}
-                    onSparrow={() => setActiveTab('Encuentros')}
-                    onShare={handleShareCard}
-                    copiedId={copiedId}
-                  />
-                </div>
+                <CombatPosterCard
+                  profile={previewProfile}
+                  requestsCount={editingId ? requestsCountByProfile[editingId] || 0 : 0}
+                  postsCount={editingId ? postsCountByProfile[editingId] || 0 : 0}
+                  onSparrow={() => setActiveTab('Encuentros')}
+                  onShare={handleShareCard}
+                  copiedId={copiedId}
+                />
               </div>
             )}
           </div>
         )}
 
         {activeTab === 'Admin' && isAdmin && (
-          <section className="space-y-4 rounded-[28px] border border-[#fc4c02]/40 bg-[#0d0f12] p-6">
+          <section className="space-y-4 rounded-[24px] border border-[#c6a769] bg-[#fbf8f1] p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-black uppercase text-white">
+              <h2 className="text-lg font-black uppercase">
                 Panel Administrador General
               </h2>
-              <span className="text-xs text-zinc-400">
+              <span className="text-xs text-[#6f6758]">
                 {profiles.length} cuentas registradas
               </span>
             </div>
-            {adminNotice && <p className="text-xs text-[#fc4c02]">{adminNotice}</p>}
-
+            {adminNotice && (
+              <p className="text-xs font-bold text-[#8d7443]">{adminNotice}</p>
+            )}
             <div className="space-y-3">
               {profiles.map((p) => (
                 <div
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#07080a] p-4"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e0d4bc] bg-white p-4"
                 >
                   <div>
-                    <p className="font-bold text-white">
+                    <p className="font-bold">
                       {p.full_name}{' '}
-                      <span className="ml-2 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] uppercase text-[#fc4c02]">
+                      <span className="ml-2 rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] uppercase text-[#f3d18a]">
                         {p.approval_status || 'pending'}
                       </span>
                     </p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-[#6f6758]">
                       {p.role} · {p.primary_discipline} · {p.city_zone}
                     </p>
                   </div>
@@ -1463,7 +1526,7 @@ export default function App() {
                       type="button"
                       disabled={busyActionId === p.id}
                       onClick={() => handleSetApproval(p.id, 'approved')}
-                      className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                      className="rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
                     >
                       Aprobar
                     </button>
@@ -1471,7 +1534,7 @@ export default function App() {
                       type="button"
                       disabled={busyActionId === p.id}
                       onClick={() => handleSetApproval(p.id, 'rejected')}
-                      className="rounded-full border border-white/15 bg-[#14181f] px-3 py-1.5 text-xs font-semibold text-zinc-200 disabled:opacity-50"
+                      className="rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3 py-1.5 text-xs font-semibold"
                     >
                       Rechazar
                     </button>
@@ -1479,7 +1542,7 @@ export default function App() {
                       type="button"
                       disabled={busyActionId === p.id}
                       onClick={() => handleStartEdit(p)}
-                      className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-black disabled:opacity-50"
+                      className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f7f2e7]"
                     >
                       Editar
                     </button>
@@ -1487,7 +1550,7 @@ export default function App() {
                       type="button"
                       disabled={busyActionId === p.id}
                       onClick={() => handleDeleteProfile(p)}
-                      className="rounded-full border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-bold text-rose-300 disabled:opacity-50"
+                      className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"
                     >
                       Eliminar
                     </button>
@@ -1501,7 +1564,7 @@ export default function App() {
 
       {selectedProfile && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={closeModal}
         >
           <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
@@ -1509,12 +1572,12 @@ export default function App() {
               <button
                 type="button"
                 onClick={closeModal}
-                className="rounded-full border border-white/20 bg-black px-3 py-1 text-xs font-bold uppercase text-white"
+                className="rounded-full bg-[#161513] px-3.5 py-1 text-xs font-bold uppercase text-[#f7f2e7]"
               >
                 Cerrar
               </button>
             </div>
-            <AthletePosterCard
+            <CombatPosterCard
               profile={selectedProfile}
               requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
               postsCount={postsCountByProfile[selectedProfile.id] || 0}
@@ -1530,14 +1593,16 @@ export default function App() {
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-white/10 bg-[#07080a]/95 px-1 py-1.5 backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e0d4bc] bg-[#fbf8f1]/95 px-1 py-1.5 backdrop-blur md:hidden">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
             className={`rounded-xl px-2.5 py-2 text-[11px] font-bold ${
-              activeTab === tab.id ? 'bg-white text-black' : 'text-zinc-400'
+              activeTab === tab.id
+                ? 'bg-[#161513] text-[#f7f2e7]'
+                : 'text-[#6f6758]'
             }`}
           >
             {tab.label}
