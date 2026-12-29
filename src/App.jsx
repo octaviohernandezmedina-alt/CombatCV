@@ -22,6 +22,7 @@ const SKILL_LEVELS = [
   'Competidor',
   'Profesional',
 ];
+const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Rechazada'];
 const TABS = ['Inicio', 'Explorar', 'Encuentros', 'Clasificación', 'Mi perfil'];
 
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [requestsError, setRequestsError] = useState('');
   const [updatingRequestId, setUpdatingRequestId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('Todas');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
@@ -114,6 +116,11 @@ export default function App() {
       return matchesDiscipline && matchesRole && matchesQuery;
     });
   }, [profiles, searchQuery, selectedDiscipline, selectedRole]);
+
+  const filteredRequests = useMemo(() => {
+    if (statusFilter === 'Todas') return requests;
+    return requests.filter((req) => (req.status || 'Pendiente') === statusFilter);
+  }, [requests, statusFilter]);
 
   const rankingData = useMemo(() => {
     const countsByProfileId = {};
@@ -485,7 +492,21 @@ export default function App() {
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold">Solicitudes recientes</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">Solicitudes recientes</h2>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+              >
+                <option value="Todas">Todos los estados</option>
+                {REQUEST_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </div>
             {loadingRequests && (
               <p className="mt-3 text-sm text-slate-600">Cargando solicitudes...</p>
             )}
@@ -494,14 +515,14 @@ export default function App() {
                 Error al cargar solicitudes: {requestsError}
               </p>
             )}
-            {!loadingRequests && !requestsError && requests.length === 0 && (
+            {!loadingRequests && !requestsError && filteredRequests.length === 0 && (
               <p className="mt-3 text-sm text-slate-600">
-                Todavía no hay solicitudes registradas.
+                No hay solicitudes con ese estado.
               </p>
             )}
-            {!loadingRequests && !requestsError && requests.length > 0 && (
+            {!loadingRequests && !requestsError && filteredRequests.length > 0 && (
               <ul className="mt-4 space-y-3">
-                {requests.map((req) => (
+                {filteredRequests.map((req) => (
                   <li
                     key={req.id}
                     className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
