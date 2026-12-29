@@ -23,13 +23,92 @@ const SKILL_LEVELS = [
   'Profesional',
 ];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Rechazada'];
-const TABS = ['Inicio', 'Explorar', 'Encuentros', 'Clasificación', 'Mi perfil'];
+const TABS = [
+  { id: 'Inicio', label: 'Inicio' },
+  { id: 'Explorar', label: 'Explorar' },
+  { id: 'Encuentros', label: 'Encuentros' },
+  { id: 'Clasificación', label: 'Ranking' },
+  { id: 'Mi perfil', label: 'Mi carta' },
+];
+
+function CombatCard({ profile, onSparrow, onShare, copiedId }) {
+  const initials = (profile.full_name || 'CC')
+    .split(' ')
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
+    .toUpperCase();
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-white/10 bg-[#14181f] shadow-lg">
+      <div className="relative h-44 w-full bg-gradient-to-br from-[#1f242d] via-[#14181f] to-[#0b0d10]">
+        {profile.photo_url ? (
+          <img
+            src={profile.photo_url}
+            alt={profile.full_name}
+            className="h-full w-full object-cover object-top opacity-90"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-2xl border border-[#fc4c02]/50 bg-[#fc4c02]/15 text-2xl font-black tracking-wider text-[#fc4c02]">
+              {initials}
+            </div>
+          </div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#14181f] to-transparent" />
+        <span className="absolute left-3 top-3 rounded-full border border-white/15 bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-200 backdrop-blur">
+          {profile.role || 'Atleta'}
+        </span>
+        <span className="absolute right-3 top-3 rounded-full bg-[#fc4c02] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+          {profile.primary_discipline}
+        </span>
+      </div>
+
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-lg font-bold tracking-tight text-white">
+              {profile.full_name}
+            </h3>
+            <p className="text-xs text-slate-400">
+              {profile.city_zone || 'CDMX'} · Nivel {profile.skill_level || 'Principiante'}
+            </p>
+          </div>
+        </div>
+
+        {profile.bio && (
+          <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-300">
+            {profile.bio}
+          </p>
+        )}
+
+        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
+          <button
+            type="button"
+            onClick={() => onSparrow(profile)}
+            className="rounded-xl bg-[#fc4c02] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#e04300]"
+          >
+            Pedir sparring
+          </button>
+          <button
+            type="button"
+            onClick={() => onShare(profile)}
+            className="rounded-xl border border-white/15 bg-[#1c222b] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-[#252c38]"
+          >
+            {copiedId === profile.id ? 'Carta copiada' : 'Compartir carta'}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('Inicio');
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
+  const [copiedId, setCopiedId] = useState('');
 
   const [requests, setRequests] = useState([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
@@ -46,6 +125,7 @@ export default function App() {
   const [skillLevel, setSkillLevel] = useState(SKILL_LEVELS[0]);
   const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
   const [cityZone, setCityZone] = useState('CDMX');
+  const [photoUrl, setPhotoUrl] = useState('');
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
@@ -66,7 +146,7 @@ export default function App() {
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, full_name, role, skill_level, primary_discipline, city_zone, bio')
+      .select('id, full_name, role, skill_level, primary_discipline, city_zone, photo_url, bio')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -175,6 +255,7 @@ export default function App() {
         skill_level: skillLevel,
         primary_discipline: primaryDiscipline,
         city_zone: cityZone.trim() || 'CDMX',
+        photo_url: photoUrl.trim(),
         bio: bio.trim(),
       },
     ]);
@@ -187,8 +268,9 @@ export default function App() {
     }
 
     setFullName('');
+    setPhotoUrl('');
     setBio('');
-    setSaveMessage('Perfil guardado en CombatCV.');
+    setSaveMessage('Carta de combate guardada.');
     await loadProfiles();
     setActiveTab('Explorar');
   }
@@ -264,382 +346,161 @@ export default function App() {
     setActiveTab('Encuentros');
   }
 
+  async function handleShareCard(profile) {
+    const text = `Carta de combate · ${profile.full_name} (${profile.role || 'Atleta'} · ${profile.primary_discipline} · ${profile.city_zone || 'CDMX'}) — Pide sparring en https://combat-cv.vercel.app`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(profile.id);
+      setTimeout(() => setCopiedId(''), 2200);
+    } catch {
+      setCopiedId('');
+    }
+  }
+
+  const previewProfile = {
+    id: 'preview',
+    full_name: fullName.trim() || 'Tu nombre en CombatCV',
+    role,
+    skill_level: skillLevel,
+    primary_discipline: primaryDiscipline,
+    city_zone: cityZone.trim() || 'CDMX',
+    photo_url: photoUrl.trim(),
+    bio: bio.trim() || 'Disponible para sparring técnico, rounds o sesión en gimnasio.',
+  };
+
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10 font-sans text-slate-900">
-      <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">CombatCV</h1>
-          <p className="mt-1 text-slate-600">
-            Red profesional y social de deportes de combate · CDMX
-          </p>
+    <div className="min-h-screen bg-[#0b0d10] pb-24 text-slate-100 md:pb-12">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0b0d10]/90 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fc4c02] text-sm font-black text-white">
+              CC
+            </div>
+            <div>
+              <h1 className="text-lg font-extrabold tracking-tight text-white">
+                CombatCV
+              </h1>
+              <p className="text-[11px] text-slate-400">
+                Red de combate · CDMX
+              </p>
+            </div>
+          </div>
+
+          <nav className="hidden items-center gap-1.5 md:flex">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                  activeTab === tab.id
+                    ? 'bg-[#fc4c02] text-white'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+
+          <span className="rounded-full border border-[#fc4c02]/40 bg-[#fc4c02]/10 px-2.5 py-1 text-[11px] font-semibold text-[#fc4c02]">
+            {profiles.length} cartas
+          </span>
         </div>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">
-          Fase 3 · Gestión de encuentros
-        </span>
       </header>
 
-      <nav className="mb-8 flex flex-wrap gap-2">
-        {TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setActiveTab(tab)}
-            className={`rounded-lg border px-4 py-2 text-sm font-medium ${
-              activeTab === tab
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </nav>
-
-      {activeTab === 'Inicio' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
-          <h2 className="text-lg font-semibold">
-            Disciplinas contempladas desde el inicio
-          </h2>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {DISCIPLINES.map((discipline) => (
-              <span
-                key={discipline}
-                className="rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-800"
-              >
-                {discipline}
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {activeTab === 'Explorar' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Perfiles en CombatCV</h2>
-            <span className="text-sm text-slate-600">
-              {filteredProfiles.length} de {profiles.length}
-            </span>
-          </div>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por nombre, zona o bio..."
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-            <select
-              value={selectedDiscipline}
-              onChange={(e) => setSelectedDiscipline(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            >
-              <option value="Todas">Todas las disciplinas</option>
-              {DISCIPLINES.map((discipline) => (
-                <option key={discipline} value={discipline}>
-                  {discipline}
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            >
-              <option value="Todos">Todos los roles</option>
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {loadingProfiles && (
-            <p className="mt-4 text-sm text-slate-600">Cargando perfiles...</p>
-          )}
-          {profilesError && (
-            <p className="mt-4 text-sm text-red-600">
-              No se pudieron cargar los perfiles: {profilesError}
-            </p>
-          )}
-          {!loadingProfiles && !profilesError && filteredProfiles.length === 0 && (
-            <p className="mt-4 text-sm text-slate-600">
-              No hay perfiles que coincidan con ese filtro.
-            </p>
-          )}
-          {!loadingProfiles && !profilesError && filteredProfiles.length > 0 && (
-            <ul className="mt-4 space-y-3">
-              {filteredProfiles.map((profile) => (
-                <li
-                  key={profile.id}
-                  className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
-                >
-                  <div>
-                    <p className="font-semibold">{profile.full_name}</p>
-                    <p className="text-sm text-slate-600">
-                      {profile.role || 'Atleta'} · {profile.skill_level || 'Principiante'} ·{' '}
-                      {profile.primary_discipline} · {profile.city_zone}
-                    </p>
-                    {profile.bio && (
-                      <p className="mt-1 text-sm text-slate-700">{profile.bio}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => startRequestForProfile(profile)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
-                  >
-                    Pedir sparring
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-
-      {activeTab === 'Encuentros' && (
-        <div className="space-y-6">
-          <section className="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold">Solicitar sparring o sesión</h2>
-            {profiles.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-600">
-                Crea al menos un perfil en Mi perfil antes de enviar una solicitud.
+      <main className="mx-auto max-w-5xl px-4 pt-6">
+        {activeTab === 'Inicio' && (
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#171c24] to-[#101318] p-6">
+              <p className="text-xs font-bold uppercase tracking-widest text-[#fc4c02]">
+                Strava × LinkedIn · Deportes de combate
               </p>
-            ) : (
-              <form onSubmit={handleSendRequest} className="mt-4 space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-sm font-medium">Tu nombre</label>
-                    <input
-                      type="text"
-                      value={requesterName}
-                      onChange={(e) => setRequesterName(e.target.value)}
-                      placeholder="Ej. Diego Herrera"
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium">Perfil destino</label>
-                    <select
-                      value={targetProfileId}
-                      onChange={(e) => setTargetProfileId(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                      {profiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.full_name} ({p.primary_discipline})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-sm font-medium">Disciplina</label>
-                    <select
-                      value={requestDiscipline}
-                      onChange={(e) => setRequestDiscipline(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    >
-                      {DISCIPLINES.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium">Zona / gimnasio</label>
-                    <input
-                      type="text"
-                      value={zoneNote}
-                      onChange={(e) => setZoneNote(e.target.value)}
-                      placeholder="Ej. CDMX · Del Valle"
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium">Mensaje</label>
-                  <textarea
-                    rows={2}
-                    value={requestMessage}
-                    onChange={(e) => setRequestMessage(e.target.value)}
-                    placeholder="Ej. 5 rounds ligeros el sábado por la mañana."
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-
-                {requestError && <p className="text-sm text-red-600">{requestError}</p>}
-                {requestFeedback && (
-                  <p className="text-sm text-emerald-700">{requestFeedback}</p>
-                )}
-
+              <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                Tu carta deportiva, tu gimnasio y tu próximo sparring.
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-slate-300">
+                Crea tu carta de combate, explora atletas y coaches en CDMX y coordina sesiones sin ruido.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
                 <button
-                  type="submit"
-                  disabled={sendingRequest}
-                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  type="button"
+                  onClick={() => setActiveTab('Explorar')}
+                  className="rounded-xl bg-[#fc4c02] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#e04300]"
                 >
-                  {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
+                  Explorar cartas
                 </button>
-              </form>
-            )}
-          </section>
-
-          <section className="rounded-xl border border-slate-200 bg-white p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Solicitudes recientes</h2>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
-              >
-                <option value="Todas">Todos los estados</option>
-                {REQUEST_STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {loadingRequests && (
-              <p className="mt-3 text-sm text-slate-600">Cargando solicitudes...</p>
-            )}
-            {requestsError && (
-              <p className="mt-3 text-sm text-red-600">
-                Error al cargar solicitudes: {requestsError}
-              </p>
-            )}
-            {!loadingRequests && !requestsError && filteredRequests.length === 0 && (
-              <p className="mt-3 text-sm text-slate-600">
-                No hay solicitudes con ese estado.
-              </p>
-            )}
-            {!loadingRequests && !requestsError && filteredRequests.length > 0 && (
-              <ul className="mt-4 space-y-3">
-                {filteredRequests.map((req) => (
-                  <li
-                    key={req.id}
-                    className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
-                  >
-                    <div>
-                      <p className="font-semibold">
-                        {req.requester_name} → {req.target_name}
-                      </p>
-                      <p className="text-sm text-slate-600">
-                        {req.discipline} · {req.zone_note} ·{' '}
-                        <span className="font-medium text-slate-800">
-                          {req.status || 'Pendiente'}
-                        </span>
-                      </p>
-                      {req.message && (
-                        <p className="mt-1 text-sm text-slate-700">{req.message}</p>
-                      )}
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={updatingRequestId === req.id}
-                        onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
-                        className="rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-                      >
-                        Aceptar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={updatingRequestId === req.id}
-                        onClick={() => handleUpdateRequestStatus(req.id, 'Rechazada')}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-                      >
-                        Rechazar
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-      )}
-
-      {activeTab === 'Clasificación' && (
-        <div className="space-y-6">
-          <section className="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold">Perfiles con más solicitudes de sparring</h2>
-            {rankingData.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-600">
-                Aún no hay perfiles suficientes para construir la clasificación.
-              </p>
-            ) : (
-              <ol className="mt-4 space-y-2">
-                {rankingData.map((p, idx) => (
-                  <li
-                    key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-3"
-                  >
-                    <div>
-                      <span className="mr-2 font-semibold text-slate-500">
-                        #{idx + 1}
-                      </span>
-                      <span className="font-semibold">{p.full_name}</span>
-                      <span className="ml-2 text-sm text-slate-600">
-                        {p.primary_discipline} · {p.city_zone}
-                      </span>
-                    </div>
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-800">
-                      {p.requestsCount} {p.requestsCount === 1 ? 'solicitud' : 'solicitudes'}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-
-          <section className="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold">Perfiles registrados por disciplina</h2>
-            <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-              {disciplineCounts.map(([discipline, count]) => (
-                <li
-                  key={discipline}
-                  className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('Mi perfil')}
+                  className="rounded-xl border border-white/15 bg-[#1c222b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#252c38]"
                 >
-                  <span>{discipline}</span>
-                  <span className="font-semibold">{count}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-      )}
+                  Crear mi carta
+                </button>
+              </div>
+            </section>
 
-      {activeTab === 'Mi perfil' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
-          <h2 className="text-lg font-semibold">Crear perfil deportivo</h2>
-          <form onSubmit={handleCreateProfile} className="mt-4 space-y-4">
-            <div>
-              <label className="block text-sm font-medium">Nombre completo</label>
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Ej. Valeria Ortiz"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
+            <section className="rounded-2xl border border-white/10 bg-[#14181f] p-6">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400">
+                Disciplinas activas
+              </h3>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {DISCIPLINES.map((discipline) => (
+                  <button
+                    key={discipline}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDiscipline(discipline);
+                      setActiveTab('Explorar');
+                    }}
+                    className="rounded-xl border border-white/10 bg-[#1c222b] px-3 py-1.5 text-sm font-medium text-slate-200 transition hover:border-[#fc4c02]/60 hover:text-white"
+                  >
+                    {discipline}
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-sm font-medium">Rol</label>
+        {activeTab === 'Explorar' && (
+          <section className="space-y-5">
+            <div className="rounded-2xl border border-white/10 bg-[#14181f] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-white">
+                  Cartas de combate
+                </h2>
+                <span className="text-xs text-slate-400">
+                  {filteredProfiles.length} de {profiles.length}
+                </span>
+              </div>
+
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar nombre, zona o bio..."
+                  className="rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white placeholder:text-slate-500"
+                />
                 <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  value={selectedDiscipline}
+                  onChange={(e) => setSelectedDiscipline(e.target.value)}
+                  className="rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
                 >
+                  <option value="Todas">Todas las disciplinas</option>
+                  {DISCIPLINES.map((discipline) => (
+                    <option key={discipline} value={discipline}>
+                      {discipline}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={selectedRole}
+                  onChange={(e) => setSelectedRole(e.target.value)}
+                  className="rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                >
+                  <option value="Todos">Todos los roles</option>
                   {ROLES.map((r) => (
                     <option key={r} value={r}>
                       {r}
@@ -647,85 +508,421 @@ export default function App() {
                   ))}
                 </select>
               </div>
+            </div>
 
-              <div>
-                <label className="block text-sm font-medium">Nivel</label>
+            {loadingProfiles && (
+              <p className="text-sm text-slate-400">Cargando cartas...</p>
+            )}
+            {profilesError && (
+              <p className="text-sm text-rose-400">Error: {profilesError}</p>
+            )}
+            {!loadingProfiles && !profilesError && filteredProfiles.length === 0 && (
+              <div className="rounded-2xl border border-white/10 bg-[#14181f] p-6 text-sm text-slate-400">
+                No hay cartas que coincidan con ese filtro.
+              </div>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredProfiles.map((profile) => (
+                <CombatCard
+                  key={profile.id}
+                  profile={profile}
+                  onSparrow={startRequestForProfile}
+                  onShare={handleShareCard}
+                  copiedId={copiedId}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'Encuentros' && (
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-white/10 bg-[#14181f] p-5">
+              <h2 className="text-lg font-bold text-white">
+                Solicitar sparring o sesión
+              </h2>
+              {profiles.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-400">
+                  Crea una carta en Mi carta antes de enviar una solicitud.
+                </p>
+              ) : (
+                <form onSubmit={handleSendRequest} className="mt-4 space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300">
+                        Tu nombre
+                      </label>
+                      <input
+                        type="text"
+                        value={requesterName}
+                        onChange={(e) => setRequesterName(e.target.value)}
+                        placeholder="Ej. Diego Herrera"
+                        className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300">
+                        Carta destino
+                      </label>
+                      <select
+                        value={targetProfileId}
+                        onChange={(e) => setTargetProfileId(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                      >
+                        {profiles.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.full_name} ({p.primary_discipline})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300">
+                        Disciplina
+                      </label>
+                      <select
+                        value={requestDiscipline}
+                        onChange={(e) => setRequestDiscipline(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                      >
+                        {DISCIPLINES.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-300">
+                        Zona / gimnasio
+                      </label>
+                      <input
+                        type="text"
+                        value={zoneNote}
+                        onChange={(e) => setZoneNote(e.target.value)}
+                        placeholder="Ej. CDMX · Del Valle"
+                        className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300">
+                      Mensaje
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={requestMessage}
+                      onChange={(e) => setRequestMessage(e.target.value)}
+                      placeholder="Ej. 5 rounds técnicos el sábado a las 10:00."
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                    />
+                  </div>
+
+                  {requestError && (
+                    <p className="text-sm text-rose-400">{requestError}</p>
+                  )}
+                  {requestFeedback && (
+                    <p className="text-sm text-emerald-400">{requestFeedback}</p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={sendingRequest}
+                    className="rounded-xl bg-[#fc4c02] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+                  >
+                    {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
+                  </button>
+                </form>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-white/10 bg-[#14181f] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-bold text-white">
+                  Solicitudes recientes
+                </h2>
                 <select
-                  value={skillLevel}
-                  onChange={(e) => setSkillLevel(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-1.5 text-sm text-white"
                 >
-                  {SKILL_LEVELS.map((lvl) => (
-                    <option key={lvl} value={lvl}>
-                      {lvl}
+                  <option value="Todas">Todos los estados</option>
+                  {REQUEST_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
                     </option>
                   ))}
                 </select>
               </div>
-            </div>
 
-            <div>
-              <label className="block text-sm font-medium">Disciplina principal</label>
-              <select
-                value={primaryDiscipline}
-                onChange={(e) => setPrimaryDiscipline(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              >
-                {DISCIPLINES.map((discipline) => (
-                  <option key={discipline} value={discipline}>
-                    {discipline}
-                  </option>
+              {loadingRequests && (
+                <p className="mt-3 text-sm text-slate-400">Cargando...</p>
+              )}
+              {requestsError && (
+                <p className="mt-3 text-sm text-rose-400">{requestsError}</p>
+              )}
+              {!loadingRequests && !requestsError && filteredRequests.length === 0 && (
+                <p className="mt-3 text-sm text-slate-400">
+                  No hay solicitudes con ese estado.
+                </p>
+              )}
+
+              <ul className="mt-4 space-y-3">
+                {filteredRequests.map((req) => (
+                  <li
+                    key={req.id}
+                    className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-white/10 bg-[#0b0d10] p-4"
+                  >
+                    <div>
+                      <p className="font-bold text-white">
+                        {req.requester_name} → {req.target_name}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {req.discipline} · {req.zone_note} ·{' '}
+                        <span className="font-semibold text-[#fc4c02]">
+                          {req.status || 'Pendiente'}
+                        </span>
+                      </p>
+                      {req.message && (
+                        <p className="mt-1 text-sm text-slate-300">{req.message}</p>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={updatingRequestId === req.id}
+                        onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
+                        className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                      >
+                        Aceptar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingRequestId === req.id}
+                        onClick={() => handleUpdateRequestStatus(req.id, 'Rechazada')}
+                        className="rounded-xl border border-white/15 bg-[#1c222b] px-3 py-1.5 text-xs font-semibold text-slate-200 disabled:opacity-50"
+                      >
+                        Rechazar
+                      </button>
+                    </div>
+                  </li>
                 ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium">Zona / Alcaldía</label>
-              <input
-                type="text"
-                value={cityZone}
-                onChange={(e) => setCityZone(e.target.value)}
-                placeholder="Ej. CDMX · Coyoacán"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium">Bio / experiencia</label>
-              <textarea
-                rows={3}
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="Ej. Cinturón azul de BJJ, disponible para sparring."
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            {saveError && <p className="text-sm text-red-600">{saveError}</p>}
-            {saveMessage && <p className="text-sm text-emerald-700">{saveMessage}</p>}
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            >
-              {saving ? 'Guardando...' : 'Guardar perfil'}
-            </button>
-          </form>
-        </section>
-      )}
-
-      {activeTab !== 'Inicio' &&
-        activeTab !== 'Explorar' &&
-        activeTab !== 'Encuentros' &&
-        activeTab !== 'Mi perfil' && (
-          <section className="rounded-xl border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold">{activeTab}</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Módulo en preparación sobre la base de Supabase.
-            </p>
-          </section>
+              </ul>
+            </section>
+          </div>
         )}
-    </main>
+
+        {activeTab === 'Clasificación' && (
+          <div className="space-y-6">
+            <section className="rounded-2xl border border-white/10 bg-[#14181f] p-5">
+              <h2 className="text-lg font-bold text-white">
+                Ranking por solicitudes de sparring
+              </h2>
+              <ol className="mt-4 space-y-2">
+                {rankingData.map((p, idx) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0b0d10] px-4 py-3"
+                  >
+                    <div>
+                      <span className="mr-2 font-black text-[#fc4c02]">
+                        #{idx + 1}
+                      </span>
+                      <span className="font-bold text-white">{p.full_name}</span>
+                      <span className="ml-2 text-xs text-slate-400">
+                        {p.primary_discipline} · {p.city_zone}
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-slate-200">
+                      {p.requestsCount}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
+            <section className="rounded-2xl border border-white/10 bg-[#14181f] p-5">
+              <h2 className="text-lg font-bold text-white">
+                Cartas por disciplina
+              </h2>
+              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                {disciplineCounts.map(([discipline, count]) => (
+                  <li
+                    key={discipline}
+                    className="flex items-center justify-between rounded-xl border border-white/10 bg-[#0b0d10] px-3.5 py-2.5 text-sm"
+                  >
+                    <span className="text-slate-200">{discipline}</span>
+                    <span className="font-bold text-[#fc4c02]">{count}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+
+        {activeTab === 'Mi perfil' && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="rounded-2xl border border-white/10 bg-[#14181f] p-5">
+              <h2 className="text-lg font-bold text-white">
+                Arma tu carta de combate
+              </h2>
+              <form onSubmit={handleCreateProfile} className="mt-4 space-y-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Nombre completo
+                  </label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Ej. Durga"
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300">
+                      Rol
+                    </label>
+                    <select
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                    >
+                      {ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300">
+                      Nivel
+                    </label>
+                    <select
+                      value={skillLevel}
+                      onChange={(e) => setSkillLevel(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                    >
+                      {SKILL_LEVELS.map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {lvl}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300">
+                      Disciplina principal
+                    </label>
+                    <select
+                      value={primaryDiscipline}
+                      onChange={(e) => setPrimaryDiscipline(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                    >
+                      {DISCIPLINES.map((discipline) => (
+                        <option key={discipline} value={discipline}>
+                          {discipline}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300">
+                      Zona / Alcaldía
+                    </label>
+                    <input
+                      type="text"
+                      value={cityZone}
+                      onChange={(e) => setCityZone(e.target.value)}
+                      placeholder="Ej. CDMX · Tlalpan"
+                      className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Foto deportiva (URL opcional)
+                  </label>
+                  <input
+                    type="url"
+                    value={photoUrl}
+                    onChange={(e) => setPhotoUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Bio / horarios / disponibilidad
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="Ej. Disponible para sparring técnico mañanas o tardes."
+                    className="mt-1 w-full rounded-xl border border-white/10 bg-[#0b0d10] px-3 py-2 text-sm text-white"
+                  />
+                </div>
+
+                {saveError && <p className="text-sm text-rose-400">{saveError}</p>}
+                {saveMessage && (
+                  <p className="text-sm text-emerald-400">{saveMessage}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="w-full rounded-xl bg-[#fc4c02] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  {saving ? 'Guardando carta...' : 'Guardar carta de combate'}
+                </button>
+              </form>
+            </section>
+
+            <div className="space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Vista previa en vivo
+              </p>
+              <CombatCard
+                profile={previewProfile}
+                onSparrow={() => setActiveTab('Encuentros')}
+                onShare={handleShareCard}
+                copiedId={copiedId}
+              />
+            </div>
+          </div>
+        )}
+      </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-white/10 bg-[#0b0d10]/95 px-1 py-1.5 backdrop-blur md:hidden">
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-xl py-2 text-[11px] font-bold ${
+              activeTab === tab.id
+                ? 'bg-[#fc4c02] text-white'
+                : 'text-slate-400'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+    </div>
   );
 }
