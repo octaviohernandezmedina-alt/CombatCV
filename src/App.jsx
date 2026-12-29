@@ -30,8 +30,7 @@ const ACTIVITY_TYPES = [
   'Aviso de gym',
 ];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Rechazada'];
-const ADMIN_PIN = '2026';
-const OWNER_STORAGE_KEY = 'combatcv_my_card_id';
+const ADMIN_EMAIL = 'TU_CORREO_ADMIN@ejemplo.com';
 
 const TABS = [
   { id: 'Inicio', label: 'Inicio' },
@@ -255,29 +254,22 @@ function AthletePosterCard({
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('Inicio');
+  const [sessionUser, setSessionUser] = useState(null);
+  const [authMode, setAuthMode] = useState('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState('');
+  const [authError, setAuthError] = useState('');
+
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
   const [copiedId, setCopiedId] = useState('');
   const [selectedProfile, setSelectedProfile] = useState(null);
 
-  const [myCardId, setMyCardId] = useState(() => {
-    try {
-      return localStorage.getItem(OWNER_STORAGE_KEY) || '';
-    } catch {
-      return '';
-    }
-  });
-
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminPinInput, setAdminPinInput] = useState('');
-  const [adminFeedback, setAdminFeedback] = useState('');
-
   const [posts, setPosts] = useState([]);
-  const [loadingPosts, setLoadingPosts] = useState(false);
-  const [postsError, setPostsError] = useState('');
   const [postAuthor, setPostAuthor] = useState('');
-  const [postRole, setPostRole] = useState(ROLES[0]);
   const [postDiscipline, setPostDiscipline] = useState(DISCIPLINES[0]);
   const [postType, setPostType] = useState(ACTIVITY_TYPES[0]);
   const [postZone, setPostZone] = useState('CDMX');
@@ -286,9 +278,6 @@ export default function App() {
   const [postFeedback, setPostFeedback] = useState('');
 
   const [requests, setRequests] = useState([]);
-  const [loadingRequests, setLoadingRequests] = useState(false);
-  const [requestsError, setRequestsError] = useState('');
-  const [updatingRequestId, setUpdatingRequestId] = useState('');
   const [statusFilter, setStatusFilter] = useState('Todas');
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -319,24 +308,37 @@ export default function App() {
   const [requestFeedback, setRequestFeedback] = useState('');
   const [requestError, setRequestError] = useState('');
 
-  async function loadProfiles() {
+  const isAdmin =
+    Boolean(sessionUser?.email) &&
+    sessionUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+  async function loadAll() {
     setLoadingProfiles(true);
     setProfilesError('');
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, full_name, role, skill_level, primary_discipline, city_zone, photo_url, bio')
-      .order('created_at', { ascending: false });
+    const [pRes, postRes, reqRes] = await Promise.all([
+      supabase
+        .from('profiles')
+        .select('id, user_id, full_name, role, skill_level, primary_discipline, city_zone, photo_url, bio')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('activity_posts')
+        .select('id, author_name, author_role, profile_id, discipline, activity_type, zone_note, content, kudos_count, created_at')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('sparring_requests')
+        .select('id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status')
+        .order('created_at', { ascending: false }),
+    ]);
 
-    if (error) {
-      setProfilesError(error.message);
+    if (pRes.error) {
+      setProfilesError(pRes.error.message);
     } else {
-      const list = data || [];
+      const list = pRes.data || [];
       setProfiles(list);
       if (list.length > 0) {
         setTargetProfileId((prev) => prev || list[0].id);
       }
-
       const params = new URLSearchParams(window.location.search);
       const cardId = params.get('card');
       if (cardId) {
@@ -347,45 +349,21 @@ export default function App() {
         }
       }
     }
+
+    if (!postRes.error) setPosts(postRes.data || []);
+    if (!reqRes.error) setRequests(reqRes.data || []);
     setLoadingProfiles(false);
   }
 
-  async function loadPosts() {
-    setLoadingPosts(true);
-    setPostsError('');
-    const { data, error } = await supabase
-      .from('activity_posts')
-      .select('id, author_name, author_role, profile_id, discipline, activity_type, zone_note, content, kudos_count, created_at')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      setPostsError(error.message);
-    } else {
-      setPosts(data || []);
-    }
-    setLoadingPosts(false);
-  }
-
-  async function loadRequests() {
-    setLoadingRequests(true);
-    setRequestsError('');
-    const { data, error } = await supabase
-      .from('sparring_requests')
-      .select('id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status')
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      setRequestsError(error.message);
-    } else {
-      setRequests(data || []);
-    }
-    setLoadingRequests(false);
-  }
-
   useEffect(() => {
-    loadProfiles();
-    loadPosts();
-    loadRequests();
+    supabase.auth.getSession().then(({ data }) => {
+      setSessionUser(data.session?.user || null);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSessionUser(session?.user || null);
+    });
+    loadAll();
+    return () => listener.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -393,14 +371,17 @@ export default function App() {
       setPhotoPreview('');
       return;
     }
-    const objectUrl = URL.createObjectURL(photoFile);
-    setPhotoPreview(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
   }, [photoFile]);
 
   const myProfile = useMemo(
-    () => profiles.find((p) => p.id === myCardId) || null,
-    [profiles, myCardId]
+    () =>
+      sessionUser
+        ? profiles.find((p) => p.user_id === sessionUser.id) || null
+        : null,
+    [profiles, sessionUser]
   );
 
   const requestsCountByProfile = useMemo(() => {
@@ -426,51 +407,62 @@ export default function App() {
   const filteredProfiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return profiles.filter((p) => {
-      const matchesDiscipline =
-        selectedDiscipline === 'Todas' ||
-        p.primary_discipline === selectedDiscipline;
-      const matchesRole =
-        selectedRole === 'Todos' || (p.role || 'Atleta') === selectedRole;
-      const haystack = `${p.full_name || ''} ${p.city_zone || ''} ${p.skill_level || ''} ${p.bio || ''}`.toLowerCase();
-      const matchesQuery = !q || haystack.includes(q);
-      return matchesDiscipline && matchesRole && matchesQuery;
+      const okDisc =
+        selectedDiscipline === 'Todas' || p.primary_discipline === selectedDiscipline;
+      const okRole = selectedRole === 'Todos' || (p.role || 'Atleta') === selectedRole;
+      const text = `${p.full_name || ''} ${p.city_zone || ''} ${p.bio || ''}`.toLowerCase();
+      return okDisc && okRole && (!q || text.includes(q));
     });
   }, [profiles, searchQuery, selectedDiscipline, selectedRole]);
 
   const filteredRequests = useMemo(() => {
     if (statusFilter === 'Todas') return requests;
-    return requests.filter((req) => (req.status || 'Pendiente') === statusFilter);
+    return requests.filter((r) => (r.status || 'Pendiente') === statusFilter);
   }, [requests, statusFilter]);
 
   function canManageProfile(profile) {
-    return isAdmin || (myCardId && profile.id === myCardId);
+    if (!sessionUser) return false;
+    return isAdmin || profile.user_id === sessionUser.id;
   }
 
-  function saveMyCardId(id) {
-    setMyCardId(id);
-    try {
-      if (id) localStorage.setItem(OWNER_STORAGE_KEY, id);
-      else localStorage.removeItem(OWNER_STORAGE_KEY);
-    } catch {
-      // ignore storage errors
-    }
-  }
-
-  function handleToggleAdmin(e) {
+  async function handleAuthSubmit(e) {
     e.preventDefault();
-    if (isAdmin) {
-      setIsAdmin(false);
-      setAdminPinInput('');
-      setAdminFeedback('Modo Administrador General desactivado.');
+    setAuthError('');
+    setAuthMessage('');
+    if (!authEmail.trim() || authPassword.length < 6) {
+      setAuthError('Usa un correo válido y contraseña de al menos 6 caracteres.');
       return;
     }
-    if (adminPinInput.trim() === ADMIN_PIN) {
-      setIsAdmin(true);
-      setAdminPinInput('');
-      setAdminFeedback('Modo Administrador General activado.');
+
+    setAuthBusy(true);
+    if (authMode === 'register') {
+      const { error } = await supabase.auth.signUp({
+        email: authEmail.trim(),
+        password: authPassword,
+      });
+      setAuthBusy(false);
+      if (error) {
+        setAuthError(error.message);
+        return;
+      }
+      setAuthMessage('Registro creado. Revisa tu correo si pide confirmación y luego completa tu carta.');
     } else {
-      setAdminFeedback('PIN incorrecto.');
+      const { error } = await supabase.auth.signInWithPassword({
+        email: authEmail.trim(),
+        password: authPassword,
+      });
+      setAuthBusy(false);
+      if (error) {
+        setAuthError(error.message);
+        return;
+      }
+      setAuthMessage('Sesión iniciada.');
     }
+  }
+
+  async function handleSignOut() {
+    setEditingId('');
+    await supabase.auth.signOut();
   }
 
   function resetProfileForm() {
@@ -486,10 +478,7 @@ export default function App() {
   }
 
   function handleStartEdit(profile) {
-    if (!canManageProfile(profile)) {
-      setSaveError('Solo puedes editar tu propia carta (o activar Admin General).');
-      return;
-    }
+    if (!canManageProfile(profile)) return;
     setSelectedProfile(null);
     setEditingId(profile.id);
     setFullName(profile.full_name || '');
@@ -506,62 +495,53 @@ export default function App() {
   }
 
   async function handleDeleteProfile(profile) {
-    if (!canManageProfile(profile)) {
-      setSaveError('Solo puedes borrar tu propia carta (o activar Admin General).');
-      return;
-    }
-    const ok = window.confirm(`¿Borrar la carta de ${profile.full_name}?`);
-    if (!ok) return;
-
+    if (!canManageProfile(profile)) return;
+    if (!window.confirm(`¿Borrar la carta de ${profile.full_name}?`)) return;
     const { error } = await supabase.from('profiles').delete().eq('id', profile.id);
     if (error) {
       setSaveError(error.message);
       return;
     }
-    if (myCardId === profile.id) saveMyCardId('');
     if (selectedProfile?.id === profile.id) closeModal();
     if (editingId === profile.id) resetProfileForm();
     setSaveMessage('Carta eliminada.');
-    await loadProfiles();
+    await loadAll();
   }
 
   async function uploadSelectedPhoto() {
     if (!photoFile) return photoUrl.trim();
     if (!photoFile.type.startsWith('image/')) {
-      throw new Error('Selecciona una imagen válida (JPG, PNG o WebP).');
+      throw new Error('Selecciona una imagen válida.');
     }
     if (photoFile.size > 5 * 1024 * 1024) {
       throw new Error('La foto debe pesar máximo 5 MB.');
     }
-
     setUploadingPhoto(true);
     const ext = (photoFile.name.split('.').pop() || 'jpg').toLowerCase();
-    const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const filePath = `cards/${safeName}`;
-
-    const { error: uploadError } = await supabase.storage
+    const path = `cards/${sessionUser.id}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage
       .from('profile-photos')
-      .upload(filePath, photoFile, { cacheControl: '3600', upsert: false });
-
+      .upload(path, photoFile, { cacheControl: '3600', upsert: false });
     setUploadingPhoto(false);
-    if (uploadError) throw new Error(uploadError.message);
-
-    const { data } = supabase.storage.from('profile-photos').getPublicUrl(filePath);
-    return data?.publicUrl || '';
+    if (error) throw new Error(error.message);
+    return supabase.storage.from('profile-photos').getPublicUrl(path).data?.publicUrl || '';
   }
 
   async function handleSaveProfile(e) {
     e.preventDefault();
-    setSaveMessage('');
     setSaveError('');
+    setSaveMessage('');
 
-    if (!fullName.trim()) {
-      setSaveError('Escribe tu nombre completo.');
+    if (!sessionUser) {
+      setSaveError('Primero registra o inicia sesión con tu correo.');
       return;
     }
-
-    if (editingId && !isAdmin && editingId !== myCardId) {
-      setSaveError('Solo puedes editar tu carta guardada en este dispositivo.');
+    if (!editingId && myProfile && !isAdmin) {
+      setSaveError('Tu correo ya tiene una carta creada. Solo puedes editarla.');
+      return;
+    }
+    if (!fullName.trim()) {
+      setSaveError('Escribe tu nombre completo.');
       return;
     }
 
@@ -569,9 +549,9 @@ export default function App() {
     let finalPhotoUrl = photoUrl.trim();
     try {
       finalPhotoUrl = await uploadSelectedPhoto();
-    } catch (uploadErr) {
+    } catch (err) {
       setSaving(false);
-      setSaveError(uploadErr.message || 'No se pudo subir la foto.');
+      setSaveError(err.message);
       return;
     }
 
@@ -587,9 +567,9 @@ export default function App() {
 
     const query = editingId
       ? supabase.from('profiles').update(payload).eq('id', editingId)
-      : supabase.from('profiles').insert([payload]).select('id').single();
+      : supabase.from('profiles').insert([{ ...payload, user_id: sessionUser.id }]);
 
-    const { data, error } = await query;
+    const { error } = await query;
     setSaving(false);
 
     if (error) {
@@ -597,35 +577,26 @@ export default function App() {
       return;
     }
 
-    if (!editingId && data?.id) {
-      saveMyCardId(data.id);
-    }
-
     const wasEditing = Boolean(editingId);
     resetProfileForm();
-    setSaveMessage(
-      wasEditing
-        ? 'Carta actualizada.'
-        : 'Carta creada y vinculada a tu dispositivo.'
-    );
-    await loadProfiles();
+    setSaveMessage(wasEditing ? 'Carta actualizada.' : 'Carta vinculada a tu correo.');
+    await loadAll();
     setActiveTab('Comunidad');
   }
 
   async function handleCreatePost(e) {
     e.preventDefault();
     setPostFeedback('');
-    const author = (postAuthor.trim() || myProfile?.full_name || '').trim();
+    const author = (postAuthor.trim() || myProfile?.full_name || sessionUser?.email || '').trim();
     if (!author || !postContent.trim()) {
-      setPostFeedback('Escribe tu nombre y tu actividad.');
+      setPostFeedback('Escribe tu actividad.');
       return;
     }
-
     setPosting(true);
     const { error } = await supabase.from('activity_posts').insert([
       {
         author_name: author,
-        author_role: myProfile?.role || postRole,
+        author_role: myProfile?.role || 'Atleta',
         profile_id: myProfile?.id || null,
         discipline: myProfile?.primary_discipline || postDiscipline,
         activity_type: postType,
@@ -634,46 +605,40 @@ export default function App() {
       },
     ]);
     setPosting(false);
-
     if (error) {
       setPostFeedback(error.message);
       return;
     }
     setPostContent('');
-    setPostFeedback('Actividad publicada en el tablero.');
-    await loadPosts();
+    setPostFeedback('Actividad publicada.');
+    await loadAll();
   }
 
   async function handleKudos(post) {
-    const nextCount = (post.kudos_count || 0) + 1;
     await supabase
       .from('activity_posts')
-      .update({ kudos_count: nextCount })
+      .update({ kudos_count: (post.kudos_count || 0) + 1 })
       .eq('id', post.id);
-    await loadPosts();
+    await loadAll();
   }
 
   async function handleDeletePost(post) {
     if (!isAdmin) return;
     await supabase.from('activity_posts').delete().eq('id', post.id);
-    await loadPosts();
+    await loadAll();
   }
 
   async function handleSendRequest(e) {
     e.preventDefault();
-    setRequestFeedback('');
     setRequestError('');
-
+    setRequestFeedback('');
     const sender = (requesterName.trim() || myProfile?.full_name || '').trim();
     if (!sender) {
-      setRequestError('Escribe tu nombre para enviar la solicitud.');
+      setRequestError('Escribe tu nombre.');
       return;
     }
     const target = profiles.find((p) => p.id === targetProfileId);
-    if (!target) {
-      setRequestError('Selecciona una carta destino.');
-      return;
-    }
+    if (!target) return;
 
     setSendingRequest(true);
     const { error } = await supabase.from('sparring_requests').insert([
@@ -687,25 +652,18 @@ export default function App() {
       },
     ]);
     setSendingRequest(false);
-
     if (error) {
       setRequestError(error.message);
       return;
     }
-    setRequesterName('');
     setRequestMessage('');
     setRequestFeedback('Solicitud enviada.');
-    await loadRequests();
+    await loadAll();
   }
 
-  async function handleUpdateRequestStatus(requestId, nextStatus) {
-    setUpdatingRequestId(requestId);
-    await supabase
-      .from('sparring_requests')
-      .update({ status: nextStatus })
-      .eq('id', requestId);
-    setUpdatingRequestId('');
-    await loadRequests();
+  async function handleUpdateRequestStatus(requestId, status) {
+    await supabase.from('sparring_requests').update({ status }).eq('id', requestId);
+    await loadAll();
   }
 
   function startRequestForProfile(profile) {
@@ -718,23 +676,16 @@ export default function App() {
 
   async function handleShareCard(profile) {
     const url = getCardShareUrl(profile.id);
-    const text = `Carta de combate · ${profile.full_name} (${profile.primary_discipline}) — ${url}`;
     try {
       if (navigator.share && profile.id !== 'preview') {
         await navigator.share({ title: `CombatCV · ${profile.full_name}`, url });
       } else {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(url);
       }
       setCopiedId(profile.id);
       setTimeout(() => setCopiedId(''), 2200);
     } catch {
-      try {
-        await navigator.clipboard.writeText(text);
-        setCopiedId(profile.id);
-        setTimeout(() => setCopiedId(''), 2200);
-      } catch {
-        setCopiedId('');
-      }
+      setCopiedId('');
     }
   }
 
@@ -754,7 +705,7 @@ export default function App() {
     primary_discipline: primaryDiscipline,
     city_zone: cityZone.trim() || 'CDMX',
     photo_url: photoPreview || photoUrl.trim(),
-    bio: bio.trim() || 'Disponible para sparring técnico, rounds o sesión en gimnasio.',
+    bio: bio.trim() || 'Disponible para sparring técnico en CDMX.',
   };
 
   return (
@@ -817,216 +768,134 @@ export default function App() {
                 Qué es CombatCV
               </p>
               <h2 className="mt-2 max-w-3xl text-3xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-5xl">
-                El currículum vivo y el tablero de entrenamiento de los deportes de combate.
+                Una carta por correo, un tablero vivo y sparring en CDMX.
               </h2>
               <p className="mt-4 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
-                Cada atleta, coach o gimnasio tiene su carta de combate compartible, publica actividad real en el tablero y coordina sparring en CDMX.
+                Cada correo registra y vincula una única carta de combate para editarla y compartirla. El administrador general puede gestionar todas las cartas y publicaciones.
               </p>
-
               <div className="mt-6 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => setActiveTab('Tablero')}
-                  className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white hover:bg-[#e04300]"
+                  className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white"
                 >
                   Ir al tablero
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('Comunidad')}
-                  className="rounded-full bg-white px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black hover:bg-zinc-200"
+                  className="rounded-full bg-white px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black"
                 >
                   Ver comunidad
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab('Mi carta')}
-                  className="rounded-full border border-white/20 bg-[#14181f] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-white/10"
+                  className="rounded-full border border-white/20 bg-[#14181f] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white"
                 >
-                  {myProfile ? 'Editar mi carta' : 'Crear mi carta'}
+                  {sessionUser ? 'Mi carta' : 'Registro / Acceso'}
                 </button>
-              </div>
-            </section>
-
-            <section className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-5">
-                <p className="text-3xl font-black text-white">{profiles.length}</p>
-                <p className="mt-1 text-xs uppercase tracking-wider text-zinc-400">
-                  Cartas activas
-                </p>
-              </div>
-              <div className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-5">
-                <p className="text-3xl font-black text-[#fc4c02]">{posts.length}</p>
-                <p className="mt-1 text-xs uppercase tracking-wider text-zinc-400">
-                  Actividades en tablero
-                </p>
-              </div>
-              <div className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-5">
-                <p className="text-3xl font-black text-white">{requests.length}</p>
-                <p className="mt-1 text-xs uppercase tracking-wider text-zinc-400">
-                  Solicitudes de sparring
-                </p>
               </div>
             </section>
           </div>
         )}
 
         {activeTab === 'Tablero' && (
-          <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-            <section className="space-y-4">
-              <div className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-5">
-                <h2 className="text-lg font-black uppercase tracking-tight text-white">
-                  Publicar actividad
-                </h2>
-                <form onSubmit={handleCreatePost} className="mt-3 space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      value={postAuthor || myProfile?.full_name || ''}
-                      onChange={(e) => setPostAuthor(e.target.value)}
-                      placeholder="Tu nombre o gym"
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                    />
-                    <select
-                      value={postType}
-                      onChange={(e) => setPostType(e.target.value)}
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                    >
-                      {ACTIVITY_TYPES.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <select
-                      value={postDiscipline}
-                      onChange={(e) => setPostDiscipline(e.target.value)}
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                    >
-                      {DISCIPLINES.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      value={postZone}
-                      onChange={(e) => setPostZone(e.target.value)}
-                      placeholder="Zona / Alcaldía (CDMX)"
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                    />
-                  </div>
-                  <textarea
-                    rows={3}
-                    value={postContent}
-                    onChange={(e) => setPostContent(e.target.value)}
-                    placeholder="Comparte tu sesión, rounds de sparring, avance o convocatoria..."
-                    className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+          <div className="space-y-4">
+            <div className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-5">
+              <h2 className="text-lg font-black uppercase tracking-tight text-white">
+                Tablero de actividad
+              </h2>
+              <form onSubmit={handleCreatePost} className="mt-3 space-y-3">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    value={postAuthor || myProfile?.full_name || ''}
+                    onChange={(e) => setPostAuthor(e.target.value)}
+                    placeholder="Nombre o gym"
+                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
                   />
-                  {postFeedback && (
-                    <p className="text-xs text-[#fc4c02]">{postFeedback}</p>
-                  )}
-                  <button
-                    type="submit"
-                    disabled={posting}
-                    className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white disabled:opacity-50"
+                  <select
+                    value={postType}
+                    onChange={(e) => setPostType(e.target.value)}
+                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
                   >
-                    {posting ? 'Publicando...' : 'Publicar en tablero'}
-                  </button>
-                </form>
-              </div>
-
-              {loadingPosts && (
-                <p className="text-sm text-zinc-400">Cargando tablero...</p>
-              )}
-              {postsError && (
-                <p className="text-sm text-rose-400">{postsError}</p>
-              )}
-
-              <div className="space-y-3">
-                {posts.map((post) => (
-                  <article
-                    key={post.id}
-                    className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="font-bold text-white">{post.author_name}</p>
-                        <p className="text-xs text-zinc-400">
-                          {post.author_role || 'Atleta'} · {post.discipline} ·{' '}
-                          {post.zone_note || 'CDMX'}
-                        </p>
-                      </div>
-                      <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-bold text-[#fc4c02]">
-                        {post.activity_type || 'Actividad'}
-                      </span>
-                    </div>
-                    <p className="mt-3 text-sm leading-relaxed text-zinc-200">
-                      {post.content}
-                    </p>
-                    <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-                      <button
-                        type="button"
-                        onClick={() => handleKudos(post)}
-                        className="rounded-full border border-white/15 bg-[#14181f] px-3.5 py-1.5 text-xs font-bold text-white hover:border-[#fc4c02]"
-                      >
-                        Apoyo · {post.kudos_count || 0}
-                      </button>
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeletePost(post)}
-                          className="text-xs font-semibold text-rose-400 hover:underline"
-                        >
-                          Borrar post
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-
-            <aside className="space-y-4">
-              <div className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-5">
-                <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-400">
-                  Pulso de la comunidad
-                </h3>
-                <div className="mt-4 space-y-2.5 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-zinc-400">Cartas registradas</span>
-                    <span className="font-bold text-white">{profiles.length}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-400">Actividades publicadas</span>
-                    <span className="font-bold text-[#fc4c02]">{posts.length}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-zinc-400">Solicitudes abiertas</span>
-                    <span className="font-bold text-white">{requests.length}</span>
-                  </div>
+                    {ACTIVITY_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={postZone}
+                    onChange={(e) => setPostZone(e.target.value)}
+                    placeholder="Zona (CDMX)"
+                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  />
                 </div>
-              </div>
-            </aside>
+                <textarea
+                  rows={3}
+                  value={postContent}
+                  onChange={(e) => setPostContent(e.target.value)}
+                  placeholder="Comparte tu sesión, rounds o convocatoria..."
+                  className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                />
+                {postFeedback && <p className="text-xs text-[#fc4c02]">{postFeedback}</p>}
+                <button
+                  type="submit"
+                  disabled={posting}
+                  className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white"
+                >
+                  {posting ? 'Publicando...' : 'Publicar'}
+                </button>
+              </form>
+            </div>
+
+            {posts.map((post) => (
+              <article
+                key={post.id}
+                className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-white">{post.author_name}</p>
+                    <p className="text-xs text-zinc-400">
+                      {post.discipline} · {post.zone_note}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-[#fc4c02]">
+                    {post.activity_type}
+                  </span>
+                </div>
+                <p className="mt-3 text-sm text-zinc-200">{post.content}</p>
+                <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => handleKudos(post)}
+                    className="rounded-full border border-white/15 bg-[#14181f] px-3.5 py-1.5 text-xs font-bold text-white"
+                  >
+                    Apoyo · {post.kudos_count || 0}
+                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePost(post)}
+                      className="text-xs font-semibold text-rose-400"
+                    >
+                      Borrar post
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         )}
 
         {activeTab === 'Comunidad' && (
           <section className="space-y-5">
             <div className="rounded-[24px] border border-white/10 bg-[#0d0f12] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                  Comunidad · Todas las cartas de combate
-                </h2>
-                <span className="text-xs text-zinc-400">
-                  {filteredProfiles.length} de {profiles.length}
-                </span>
-              </div>
-
-              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+              <div className="grid gap-2.5 sm:grid-cols-3">
                 <input
                   type="text"
                   value={searchQuery}
@@ -1061,12 +930,8 @@ export default function App() {
               </div>
             </div>
 
-            {loadingProfiles && (
-              <p className="text-sm text-zinc-400">Cargando cartas...</p>
-            )}
-            {profilesError && (
-              <p className="text-sm text-rose-400">{profilesError}</p>
-            )}
+            {loadingProfiles && <p className="text-sm text-zinc-400">Cargando...</p>}
+            {profilesError && <p className="text-sm text-rose-400">{profilesError}</p>}
 
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {filteredProfiles.map((profile) => (
@@ -1076,7 +941,7 @@ export default function App() {
                   requestsCount={requestsCountByProfile[profile.id] || 0}
                   postsCount={postsCountByProfile[profile.id] || 0}
                   canManage={canManageProfile(profile)}
-                  isMine={profile.id === myCardId}
+                  isMine={Boolean(sessionUser && profile.user_id === sessionUser.id)}
                   onOpen={(p) => setSelectedProfile(p)}
                   onSparrow={startRequestForProfile}
                   onShare={handleShareCard}
@@ -1092,10 +957,10 @@ export default function App() {
         {activeTab === 'Encuentros' && (
           <div className="space-y-6">
             <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
-              <h2 className="text-lg font-black uppercase tracking-tight text-white">
-                Solicitar sparring o sesión
+              <h2 className="text-lg font-black uppercase text-white">
+                Solicitar sparring
               </h2>
-              <form onSubmit={handleSendRequest} className="mt-4 space-y-4">
+              <form onSubmit={handleSendRequest} className="mt-4 space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
                     type="text"
@@ -1140,7 +1005,7 @@ export default function App() {
                   rows={2}
                   value={requestMessage}
                   onChange={(e) => setRequestMessage(e.target.value)}
-                  placeholder="Mensaje para coordinar..."
+                  placeholder="Mensaje..."
                   className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
                 />
                 {requestError && <p className="text-sm text-rose-400">{requestError}</p>}
@@ -1150,7 +1015,7 @@ export default function App() {
                 <button
                   type="submit"
                   disabled={sendingRequest}
-                  className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white disabled:opacity-50"
+                  className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase text-white"
                 >
                   {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
                 </button>
@@ -1158,10 +1023,8 @@ export default function App() {
             </section>
 
             <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-black uppercase tracking-tight text-white">
-                  Solicitudes
-                </h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-black uppercase text-white">Solicitudes</h2>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -1175,34 +1038,23 @@ export default function App() {
                   ))}
                 </select>
               </div>
-
-              {loadingRequests && <p className="mt-3 text-sm text-zinc-400">Cargando...</p>}
-              {requestsError && <p className="mt-3 text-sm text-rose-400">{requestsError}</p>}
-
               <ul className="mt-4 space-y-3">
                 {filteredRequests.map((req) => (
                   <li
                     key={req.id}
-                    className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-white/10 bg-[#07080a] p-4"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#07080a] p-4"
                   >
                     <div>
                       <p className="font-bold text-white">
                         {req.requester_name} → {req.target_name}
                       </p>
                       <p className="text-xs text-zinc-400">
-                        {req.discipline} · {req.zone_note} ·{' '}
-                        <span className="font-semibold text-[#fc4c02]">
-                          {req.status || 'Pendiente'}
-                        </span>
+                        {req.discipline} · {req.status || 'Pendiente'}
                       </p>
-                      {req.message && (
-                        <p className="mt-1 text-sm text-zinc-300">{req.message}</p>
-                      )}
                     </div>
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        disabled={updatingRequestId === req.id}
                         onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
                         className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white"
                       >
@@ -1210,7 +1062,6 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        disabled={updatingRequestId === req.id}
                         onClick={() => handleUpdateRequestStatus(req.id, 'Rechazada')}
                         className="rounded-full border border-white/15 bg-[#14181f] px-3.5 py-1.5 text-xs font-semibold text-zinc-200"
                       >
@@ -1226,167 +1077,211 @@ export default function App() {
 
         {activeTab === 'Mi carta' && (
           <div className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-              <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-lg font-black uppercase tracking-tight text-white">
-                    {editingId ? 'Editar carta' : 'Mi carta de combate'}
-                  </h2>
-                  {editingId && (
+            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
+              {!sessionUser ? (
+                <div>
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={resetProfileForm}
-                      className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-semibold text-zinc-300"
+                      onClick={() => setAuthMode('login')}
+                      className={`rounded-full px-4 py-1.5 text-xs font-bold uppercase ${
+                        authMode === 'login' ? 'bg-white text-black' : 'bg-[#14181f] text-zinc-300'
+                      }`}
                     >
-                      Cancelar
+                      Iniciar sesión
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('register')}
+                      className={`rounded-full px-4 py-1.5 text-xs font-bold uppercase ${
+                        authMode === 'register' ? 'bg-white text-black' : 'bg-[#14181f] text-zinc-300'
+                      }`}
+                    >
+                      Registrarse
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleAuthSubmit} className="mt-4 grid gap-3 sm:grid-cols-3">
+                    <input
+                      type="email"
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      placeholder="tu@correo.com"
+                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    />
+                    <input
+                      type="password"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="Contraseña (mín. 6)"
+                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    />
+                    <button
+                      type="submit"
+                      disabled={authBusy}
+                      className="rounded-full bg-[#fc4c02] px-4 py-2 text-xs font-black uppercase text-white"
+                    >
+                      {authBusy
+                        ? 'Procesando...'
+                        : authMode === 'register'
+                        ? 'Crear cuenta'
+                        : 'Entrar'}
+                    </button>
+                  </form>
+                  {authError && <p className="mt-2 text-sm text-rose-400">{authError}</p>}
+                  {authMessage && (
+                    <p className="mt-2 text-sm text-emerald-400">{authMessage}</p>
                   )}
                 </div>
-
-                <form onSubmit={handleSaveProfile} className="mt-4 space-y-3.5">
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Nombre completo"
-                    className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                  />
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <select
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={skillLevel}
-                      onChange={(e) => setSkillLevel(e.target.value)}
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                    >
-                      {SKILL_LEVELS.map((lvl) => (
-                        <option key={lvl} value={lvl}>
-                          {lvl}
-                        </option>
-                      ))}
-                    </select>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold text-white">{sessionUser.email}</p>
+                    <p className="text-xs text-zinc-400">
+                      {isAdmin
+                        ? 'Administrador General activo: puedes editar y borrar cualquier carta.'
+                        : myProfile
+                        ? 'Tu correo ya tiene 1 carta vinculada. Solo puedes editarla.'
+                        : 'Completa el formulario de abajo para crear tu única carta.'}
+                    </p>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <select
-                      value={primaryDiscipline}
-                      onChange={(e) => setPrimaryDiscipline(e.target.value)}
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                  <div className="flex gap-2">
+                    {myProfile && !editingId && (
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(myProfile)}
+                        className="rounded-full bg-white px-4 py-2 text-xs font-black uppercase text-black"
+                      >
+                        Editar mi carta
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="rounded-full border border-white/15 bg-[#14181f] px-4 py-2 text-xs font-bold text-white"
                     >
-                      {DISCIPLINES.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="text"
-                      value={cityZone}
-                      onChange={(e) => setCityZone(e.target.value)}
-                      placeholder="Zona / Alcaldía (CDMX)"
-                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                    />
+                      Cerrar sesión
+                    </button>
                   </div>
-
-                  <div className="space-y-2 rounded-2xl border border-white/10 bg-[#07080a] p-3.5">
-                    <label className="block text-xs font-semibold text-zinc-300">
-                      Foto deportiva (máx. 5 MB)
-                    </label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                      className="block w-full text-xs text-zinc-300"
-                    />
-                    <input
-                      type="url"
-                      value={photoUrl}
-                      onChange={(e) => setPhotoUrl(e.target.value)}
-                      placeholder="O URL de foto (opcional)"
-                      className="w-full rounded-xl border border-white/10 bg-[#0d0f12] px-3 py-1.5 text-xs text-white"
-                    />
-                  </div>
-
-                  <textarea
-                    rows={3}
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    placeholder="Bio, horarios y disponibilidad..."
-                    className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                  />
-
-                  {saveError && <p className="text-sm text-rose-400">{saveError}</p>}
-                  {saveMessage && (
-                    <p className="text-sm text-emerald-400">{saveMessage}</p>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={saving || uploadingPhoto}
-                    className="w-full rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white disabled:opacity-50"
-                  >
-                    {uploadingPhoto
-                      ? 'Subiendo foto...'
-                      : saving
-                      ? 'Guardando...'
-                      : editingId
-                      ? 'Actualizar carta'
-                      : 'Guardar carta de combate'}
-                  </button>
-                </form>
-              </section>
-
-              <div className="space-y-3">
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
-                  Vista previa
-                </p>
-                <AthletePosterCard
-                  profile={previewProfile}
-                  requestsCount={editingId ? requestsCountByProfile[editingId] || 0 : 0}
-                  postsCount={editingId ? postsCountByProfile[editingId] || 0 : 0}
-                  onSparrow={() => setActiveTab('Encuentros')}
-                  onShare={handleShareCard}
-                  copiedId={copiedId}
-                />
-              </div>
-            </div>
-
-            <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
-              <h3 className="text-sm font-black uppercase tracking-wider text-white">
-                Administrador General
-              </h3>
-              <p className="mt-1 text-xs text-zinc-400">
-                Los usuarios solo pueden editar su propia carta guardada en este dispositivo. Activa el PIN para editar o borrar cualquier carta o publicación.
-              </p>
-              <form onSubmit={handleToggleAdmin} className="mt-3 flex flex-wrap gap-2">
-                {!isAdmin && (
-                  <input
-                    type="password"
-                    value={adminPinInput}
-                    onChange={(e) => setAdminPinInput(e.target.value)}
-                    placeholder="PIN admin (2026)"
-                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                  />
-                )}
-                <button
-                  type="submit"
-                  className="rounded-full border border-white/20 bg-white px-4 py-2 text-xs font-black uppercase tracking-wider text-black"
-                >
-                  {isAdmin ? 'Salir de Admin' : 'Activar Admin'}
-                </button>
-              </form>
-              {adminFeedback && (
-                <p className="mt-2 text-xs text-[#fc4c02]">{adminFeedback}</p>
+                </div>
               )}
             </section>
+
+            {sessionUser && (editingId || !myProfile || isAdmin) && (
+              <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+                <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
+                  <h2 className="text-lg font-black uppercase text-white">
+                    {editingId ? 'Editar carta' : 'Crear mi carta'}
+                  </h2>
+                  <form onSubmit={handleSaveProfile} className="mt-4 space-y-3.5">
+                    <input
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Nombre completo"
+                      className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <select
+                        value={role}
+                        onChange={(e) => setRole(e.target.value)}
+                        className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={skillLevel}
+                        onChange={(e) => setSkillLevel(e.target.value)}
+                        className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      >
+                        {SKILL_LEVELS.map((lvl) => (
+                          <option key={lvl} value={lvl}>
+                            {lvl}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <select
+                        value={primaryDiscipline}
+                        onChange={(e) => setPrimaryDiscipline(e.target.value)}
+                        className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      >
+                        {DISCIPLINES.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={cityZone}
+                        onChange={(e) => setCityZone(e.target.value)}
+                        placeholder="Zona (CDMX)"
+                        className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                      />
+                    </div>
+                    <div className="space-y-2 rounded-2xl border border-white/10 bg-[#07080a] p-3.5">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                        className="block w-full text-xs text-zinc-300"
+                      />
+                      <input
+                        type="url"
+                        value={photoUrl}
+                        onChange={(e) => setPhotoUrl(e.target.value)}
+                        placeholder="O URL de foto (opcional)"
+                        className="w-full rounded-xl border border-white/10 bg-[#0d0f12] px-3 py-1.5 text-xs text-white"
+                      />
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                      placeholder="Bio, horarios y disponibilidad..."
+                      className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    />
+                    {saveError && <p className="text-sm text-rose-400">{saveError}</p>}
+                    {saveMessage && (
+                      <p className="text-sm text-emerald-400">{saveMessage}</p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={saving || uploadingPhoto}
+                      className="w-full rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase text-white"
+                    >
+                      {uploadingPhoto
+                        ? 'Subiendo foto...'
+                        : saving
+                        ? 'Guardando...'
+                        : editingId
+                        ? 'Actualizar carta'
+                        : 'Guardar mi carta'}
+                    </button>
+                  </form>
+                </section>
+
+                <div className="space-y-3">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+                    Vista previa
+                  </p>
+                  <AthletePosterCard
+                    profile={previewProfile}
+                    requestsCount={editingId ? requestsCountByProfile[editingId] || 0 : 0}
+                    postsCount={editingId ? postsCountByProfile[editingId] || 0 : 0}
+                    onSparrow={() => setActiveTab('Encuentros')}
+                    onShare={handleShareCard}
+                    copiedId={copiedId}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -1401,7 +1296,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={closeModal}
-                className="rounded-full border border-white/20 bg-black px-3 py-1 text-xs font-bold uppercase tracking-wider text-white"
+                className="rounded-full border border-white/20 bg-black px-3 py-1 text-xs font-bold uppercase text-white"
               >
                 Cerrar
               </button>
@@ -1411,7 +1306,7 @@ export default function App() {
               requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
               postsCount={postsCountByProfile[selectedProfile.id] || 0}
               canManage={canManageProfile(selectedProfile)}
-              isMine={selectedProfile.id === myCardId}
+              isMine={Boolean(sessionUser && selectedProfile.user_id === sessionUser.id)}
               onSparrow={startRequestForProfile}
               onShare={handleShareCard}
               onEdit={handleStartEdit}
