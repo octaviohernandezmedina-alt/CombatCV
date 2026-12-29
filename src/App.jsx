@@ -54,6 +54,8 @@ function AthletePosterCard({
   onOpen,
   onSparrow,
   onShare,
+  onEdit,
+  onDelete,
   copiedId,
   compact = false,
 }) {
@@ -194,21 +196,46 @@ function AthletePosterCard({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2.5 p-5 pt-4">
-        <button
-          type="button"
-          onClick={() => onSparrow(profile)}
-          className="rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#e04300]"
-        >
-          Pedir sparring
-        </button>
-        <button
-          type="button"
-          onClick={() => onShare(profile)}
-          className="rounded-full border border-white/15 bg-[#171b22] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-100 transition hover:bg-[#222832]"
-        >
-          {copiedId === profile.id ? 'Enlace copiado' : 'Compartir'}
-        </button>
+      <div className="space-y-2 p-5 pt-4">
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => onSparrow(profile)}
+            className="rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#e04300]"
+          >
+            Pedir sparring
+          </button>
+          <button
+            type="button"
+            onClick={() => onShare(profile)}
+            className="rounded-full border border-white/15 bg-[#171b22] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-zinc-100 transition hover:bg-[#222832]"
+          >
+            {copiedId === profile.id ? 'Enlace copiado' : 'Compartir'}
+          </button>
+        </div>
+
+        {(onEdit || onDelete) && (
+          <div className="grid grid-cols-2 gap-2">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(profile)}
+                className="rounded-full border border-white/10 bg-[#12161c] px-3 py-1.5 text-[11px] font-semibold text-zinc-200 transition hover:border-white/25"
+              >
+                Editar carta
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(profile)}
+                className="rounded-full border border-rose-500/30 bg-rose-950/30 px-3 py-1.5 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-950/60"
+              >
+                Borrar
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );
@@ -232,6 +259,7 @@ export default function App() {
   const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
   const [selectedRole, setSelectedRole] = useState('Todos');
 
+  const [editingId, setEditingId] = useState('');
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState(ROLES[0]);
   const [skillLevel, setSkillLevel] = useState(SKILL_LEVELS[0]);
@@ -376,6 +404,60 @@ export default function App() {
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
   }, [profiles]);
 
+  function resetProfileForm() {
+    setEditingId('');
+    setFullName('');
+    setRole(ROLES[0]);
+    setSkillLevel(SKILL_LEVELS[0]);
+    setPrimaryDiscipline(DISCIPLINES[0]);
+    setCityZone('CDMX');
+    setPhotoUrl('');
+    setPhotoFile(null);
+    setBio('');
+  }
+
+  function handleStartEdit(profile) {
+    setSelectedProfile(null);
+    setEditingId(profile.id);
+    setFullName(profile.full_name || '');
+    setRole(profile.role || ROLES[0]);
+    setSkillLevel(profile.skill_level || SKILL_LEVELS[0]);
+    setPrimaryDiscipline(profile.primary_discipline || DISCIPLINES[0]);
+    setCityZone(profile.city_zone || 'CDMX');
+    setPhotoUrl(profile.photo_url || '');
+    setPhotoFile(null);
+    setBio(profile.bio || '');
+    setSaveError('');
+    setSaveMessage('');
+    setActiveTab('Mi perfil');
+  }
+
+  async function handleDeleteProfile(profile) {
+    const ok = window.confirm(`¿Borrar la carta de ${profile.full_name}?`);
+    if (!ok) return;
+
+    setSaveError('');
+    setSaveMessage('');
+    const { error } = await supabase
+      .from('profiles')
+      .delete()
+      .eq('id', profile.id);
+
+    if (error) {
+      setSaveError(error.message);
+      return;
+    }
+
+    if (selectedProfile?.id === profile.id) {
+      closeModal();
+    }
+    if (editingId === profile.id) {
+      resetProfileForm();
+    }
+    setSaveMessage('Carta eliminada.');
+    await loadProfiles();
+  }
+
   async function uploadSelectedPhoto() {
     if (!photoFile) return photoUrl.trim();
 
@@ -411,7 +493,7 @@ export default function App() {
     return data?.publicUrl || '';
   }
 
-  async function handleCreateProfile(e) {
+  async function handleSaveProfile(e) {
     e.preventDefault();
     setSaveMessage('');
     setSaveError('');
@@ -432,18 +514,21 @@ export default function App() {
       return;
     }
 
-    const { error } = await supabase.from('profiles').insert([
-      {
-        full_name: fullName.trim(),
-        role,
-        skill_level: skillLevel,
-        primary_discipline: primaryDiscipline,
-        city_zone: cityZone.trim() || 'CDMX',
-        photo_url: finalPhotoUrl,
-        bio: bio.trim(),
-      },
-    ]);
+    const payload = {
+      full_name: fullName.trim(),
+      role,
+      skill_level: skillLevel,
+      primary_discipline: primaryDiscipline,
+      city_zone: cityZone.trim() || 'CDMX',
+      photo_url: finalPhotoUrl,
+      bio: bio.trim(),
+    };
 
+    const query = editingId
+      ? supabase.from('profiles').update(payload).eq('id', editingId)
+      : supabase.from('profiles').insert([payload]);
+
+    const { error } = await query;
     setSaving(false);
 
     if (error) {
@@ -451,11 +536,11 @@ export default function App() {
       return;
     }
 
-    setFullName('');
-    setPhotoUrl('');
-    setPhotoFile(null);
-    setBio('');
-    setSaveMessage('Carta de combate guardada.');
+    const wasEditing = Boolean(editingId);
+    resetProfileForm();
+    setSaveMessage(
+      wasEditing ? 'Carta actualizada.' : 'Carta de combate guardada.'
+    );
     await loadProfiles();
     setActiveTab('Explorar');
   }
@@ -567,7 +652,7 @@ export default function App() {
   }
 
   const previewProfile = {
-    id: 'preview',
+    id: editingId || 'preview',
     full_name: fullName.trim() || 'Tu nombre',
     role,
     skill_level: skillLevel,
@@ -641,7 +726,10 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('Mi perfil')}
+                  onClick={() => {
+                    resetProfileForm();
+                    setActiveTab('Mi perfil');
+                  }}
                   className="rounded-full bg-white px-5 py-2.5 text-xs font-black uppercase tracking-wider text-black hover:bg-zinc-200"
                 >
                   Crear mi carta
@@ -740,6 +828,8 @@ export default function App() {
                   onOpen={(p) => setSelectedProfile(p)}
                   onSparrow={startRequestForProfile}
                   onShare={handleShareCard}
+                  onEdit={handleStartEdit}
+                  onDelete={handleDeleteProfile}
                   copiedId={copiedId}
                 />
               ))}
@@ -979,10 +1069,22 @@ export default function App() {
         {activeTab === 'Mi perfil' && (
           <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
             <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
-              <h2 className="text-lg font-black uppercase tracking-tight text-white">
-                Arma tu carta de combate
-              </h2>
-              <form onSubmit={handleCreateProfile} className="mt-4 space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-lg font-black uppercase tracking-tight text-white">
+                  {editingId ? 'Editar carta de combate' : 'Arma tu carta de combate'}
+                </h2>
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={resetProfileForm}
+                    className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-semibold text-zinc-300 hover:bg-white/10"
+                  >
+                    Cancelar edición
+                  </button>
+                )}
+              </div>
+
+              <form onSubmit={handleSaveProfile} className="mt-4 space-y-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-zinc-300">
                     Nombre completo
@@ -1122,7 +1224,9 @@ export default function App() {
                   {uploadingPhoto
                     ? 'Subiendo foto...'
                     : saving
-                    ? 'Guardando carta...'
+                    ? 'Guardando...'
+                    : editingId
+                    ? 'Actualizar carta'
                     : 'Guardar carta de combate'}
                 </button>
               </form>
@@ -1134,7 +1238,7 @@ export default function App() {
               </p>
               <AthletePosterCard
                 profile={previewProfile}
-                requestsCount={0}
+                requestsCount={editingId ? requestsCountByProfile[editingId] || 0 : 0}
                 onSparrow={() => setActiveTab('Encuentros')}
                 onShare={handleShareCard}
                 copiedId={copiedId}
@@ -1167,6 +1271,8 @@ export default function App() {
               requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
               onSparrow={startRequestForProfile}
               onShare={handleShareCard}
+              onEdit={handleStartEdit}
+              onDelete={handleDeleteProfile}
               copiedId={copiedId}
             />
           </div>
