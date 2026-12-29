@@ -279,6 +279,8 @@ export default function App() {
 
   const [requests, setRequests] = useState([]);
   const [statusFilter, setStatusFilter] = useState('Todas');
+  const [adminNotice, setAdminNotice] = useState('');
+  const [busyActionId, setBusyActionId] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
@@ -461,7 +463,7 @@ export default function App() {
         return;
       }
       if (data?.user) {
-        await supabase.from('profiles').insert([
+        const { error: insertErr } = await supabase.from('profiles').insert([
           {
             user_id: data.user.id,
             full_name: authEmail.trim().split('@')[0],
@@ -473,6 +475,10 @@ export default function App() {
             approval_status: 'pending',
           },
         ]);
+        if (insertErr) {
+          setAuthError(`Cuenta creada, pero falló el perfil: ${insertErr.message}`);
+          return;
+        }
         await loadAll();
       }
       setAuthMessage(
@@ -531,23 +537,38 @@ export default function App() {
   async function handleDeleteProfile(profile) {
     if (!canManageProfile(profile)) return;
     if (!window.confirm(`¿Borrar la carta de ${profile.full_name}?`)) return;
+    setBusyActionId(profile.id);
     const { error } = await supabase.from('profiles').delete().eq('id', profile.id);
+    setBusyActionId('');
     if (error) {
+      setAdminNotice(`Error al eliminar: ${error.message}`);
       setSaveError(error.message);
       return;
     }
     if (selectedProfile?.id === profile.id) closeModal();
     if (editingId === profile.id) resetProfileForm();
+    setAdminNotice('Carta eliminada.');
     setSaveMessage('Carta eliminada.');
     await loadAll();
   }
 
   async function handleSetApproval(profileId, nextStatus) {
-    if (!isAdmin) return;
-    await supabase
+    setAdminNotice('');
+    if (!isAdmin) {
+      setAdminNotice('Debes iniciar sesión como Administrador General.');
+      return;
+    }
+    setBusyActionId(profileId);
+    const { error } = await supabase
       .from('profiles')
       .update({ approval_status: nextStatus })
       .eq('id', profileId);
+    setBusyActionId('');
+    if (error) {
+      setAdminNotice(`Error al actualizar cuenta: ${error.message}`);
+      return;
+    }
+    setAdminNotice(`Cuenta marcada como ${nextStatus}.`);
     await loadAll();
   }
 
@@ -670,16 +691,24 @@ export default function App() {
   }
 
   async function handleKudos(post) {
-    await supabase
+    const { error } = await supabase
       .from('activity_posts')
       .update({ kudos_count: (post.kudos_count || 0) + 1 })
       .eq('id', post.id);
+    if (error) {
+      setPostFeedback(`No se pudo dar apoyo: ${error.message}`);
+      return;
+    }
     await loadAll();
   }
 
   async function handleDeletePost(post) {
     if (!isAdmin) return;
-    await supabase.from('activity_posts').delete().eq('id', post.id);
+    const { error } = await supabase.from('activity_posts').delete().eq('id', post.id);
+    if (error) {
+      setPostFeedback(`No se pudo borrar: ${error.message}`);
+      return;
+    }
     await loadAll();
   }
 
@@ -717,7 +746,19 @@ export default function App() {
   }
 
   async function handleUpdateRequestStatus(requestId, status) {
-    await supabase.from('sparring_requests').update({ status }).eq('id', requestId);
+    setRequestError('');
+    setRequestFeedback('');
+    setBusyActionId(requestId);
+    const { error } = await supabase
+      .from('sparring_requests')
+      .update({ status })
+      .eq('id', requestId);
+    setBusyActionId('');
+    if (error) {
+      setRequestError(`No se pudo actualizar: ${error.message}`);
+      return;
+    }
+    setRequestFeedback(`Solicitud marcada como ${status}.`);
     await loadAll();
   }
 
@@ -1096,6 +1137,10 @@ export default function App() {
                   ))}
                 </select>
               </div>
+              {requestError && <p className="mt-2 text-sm text-rose-400">{requestError}</p>}
+              {requestFeedback && (
+                <p className="mt-2 text-sm text-emerald-400">{requestFeedback}</p>
+              )}
               <ul className="mt-4 space-y-3">
                 {filteredRequests.map((req) => (
                   <li
@@ -1113,15 +1158,17 @@ export default function App() {
                     <div className="flex gap-2">
                       <button
                         type="button"
+                        disabled={busyActionId === req.id}
                         onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
-                        className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white"
+                        className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                       >
                         Aceptar
                       </button>
                       <button
                         type="button"
+                        disabled={busyActionId === req.id}
                         onClick={() => handleUpdateRequestStatus(req.id, 'Rechazada')}
-                        className="rounded-full border border-white/15 bg-[#14181f] px-3.5 py-1.5 text-xs font-semibold text-zinc-200"
+                        className="rounded-full border border-white/15 bg-[#14181f] px-3.5 py-1.5 text-xs font-semibold text-zinc-200 disabled:opacity-50"
                       >
                         Rechazar
                       </button>
@@ -1353,6 +1400,7 @@ export default function App() {
                 {profiles.length} cuentas registradas
               </span>
             </div>
+            {adminNotice && <p className="text-xs text-[#fc4c02]">{adminNotice}</p>}
 
             <div className="space-y-3">
               {profiles.map((p) => (
@@ -1374,29 +1422,33 @@ export default function App() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
+                      disabled={busyActionId === p.id}
                       onClick={() => handleSetApproval(p.id, 'approved')}
-                      className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                      className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                     >
                       Aprobar
                     </button>
                     <button
                       type="button"
+                      disabled={busyActionId === p.id}
                       onClick={() => handleSetApproval(p.id, 'rejected')}
-                      className="rounded-full border border-white/15 bg-[#14181f] px-3 py-1.5 text-xs font-semibold text-zinc-200"
+                      className="rounded-full border border-white/15 bg-[#14181f] px-3 py-1.5 text-xs font-semibold text-zinc-200 disabled:opacity-50"
                     >
                       Rechazar
                     </button>
                     <button
                       type="button"
+                      disabled={busyActionId === p.id}
                       onClick={() => handleStartEdit(p)}
-                      className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-black"
+                      className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-black disabled:opacity-50"
                     >
                       Editar
                     </button>
                     <button
                       type="button"
+                      disabled={busyActionId === p.id}
                       onClick={() => handleDeleteProfile(p)}
-                      className="rounded-full border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-bold text-rose-300"
+                      className="rounded-full border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-bold text-rose-300 disabled:opacity-50"
                     >
                       Eliminar
                     </button>
