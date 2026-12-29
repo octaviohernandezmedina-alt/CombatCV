@@ -22,33 +22,68 @@ export default function App() {
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
 
+  const [fullName, setFullName] = useState('');
+  const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
+  const [cityZone, setCityZone] = useState('CDMX');
+  const [bio, setBio] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const [saveError, setSaveError] = useState('');
+
+  async function loadProfiles() {
+    setLoadingProfiles(true);
+    setProfilesError('');
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name, primary_discipline, city_zone, bio')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      setProfilesError(error.message);
+    } else {
+      setProfiles(data || []);
+    }
+    setLoadingProfiles(false);
+  }
+
   useEffect(() => {
-    let active = true;
+    loadProfiles();
+  }, []);
 
-    async function loadProfiles() {
-      setLoadingProfiles(true);
-      setProfilesError('');
+  async function handleCreateProfile(e) {
+    e.preventDefault();
+    setSaveMessage('');
+    setSaveError('');
 
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, full_name, primary_discipline, city_zone, bio')
-        .order('created_at', { ascending: false });
-
-      if (!active) return;
-
-      if (error) {
-        setProfilesError(error.message);
-      } else {
-        setProfiles(data || []);
-      }
-      setLoadingProfiles(false);
+    if (!fullName.trim()) {
+      setSaveError('Escribe tu nombre completo.');
+      return;
     }
 
-    loadProfiles();
-    return () => {
-      active = false;
-    };
-  }, []);
+    setSaving(true);
+    const { error } = await supabase.from('profiles').insert([
+      {
+        full_name: fullName.trim(),
+        primary_discipline: primaryDiscipline,
+        city_zone: cityZone.trim() || 'CDMX',
+        bio: bio.trim(),
+      },
+    ]);
+
+    setSaving(false);
+
+    if (error) {
+      setSaveError(error.message);
+      return;
+    }
+
+    setFullName('');
+    setBio('');
+    setSaveMessage('Perfil guardado en CombatCV.');
+    await loadProfiles();
+    setActiveTab('Explorar');
+  }
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-10 font-sans text-slate-900">
@@ -60,7 +95,7 @@ export default function App() {
           </p>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">
-          Fase 1 · Conectado a Supabase
+          Fase 1 · Perfiles activos
         </span>
       </header>
 
@@ -112,7 +147,7 @@ export default function App() {
           )}
           {!loadingProfiles && !profilesError && profiles.length === 0 && (
             <p className="mt-3 text-sm text-slate-600">
-              La tabla profiles está lista, pero todavía no hay registros guardados.
+              Todavía no hay perfiles guardados. Ve a Mi perfil para crear el primero.
             </p>
           )}
           {!loadingProfiles && profiles.length > 0 && (
@@ -136,14 +171,82 @@ export default function App() {
         </section>
       )}
 
-      {activeTab !== 'Inicio' && activeTab !== 'Explorar' && (
+      {activeTab === 'Mi perfil' && (
         <section className="rounded-xl border border-slate-200 bg-white p-6">
-          <h2 className="text-lg font-semibold">{activeTab}</h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Módulo en preparación sobre la base de Supabase.
-          </p>
+          <h2 className="text-lg font-semibold">Crear perfil deportivo</h2>
+          <form onSubmit={handleCreateProfile} className="mt-4 space-y-4">
+            <div>
+              <label className="block text-sm font-medium">Nombre completo</label>
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Ej. Valeria Ortiz"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium">Disciplina principal</label>
+              <select
+                value={primaryDiscipline}
+                onChange={(e) => setPrimaryDiscipline(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                {DISCIPLINES.map((discipline) => (
+                  <option key={discipline} value={discipline}>
+                    {discipline}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium">Zona / Alcaldía</label>
+              <input
+                type="text"
+                value={cityZone}
+                onChange={(e) => setCityZone(e.target.value)}
+                placeholder="Ej. CDMX · Coyoacán"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium">Bio / experiencia</label>
+              <textarea
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Ej. Cinturón azul de BJJ, disponible para sparring."
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            {saveError && <p className="text-sm text-red-600">{saveError}</p>}
+            {saveMessage && <p className="text-sm text-emerald-700">{saveMessage}</p>}
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {saving ? 'Guardando...' : 'Guardar perfil'}
+            </button>
+          </form>
         </section>
       )}
+
+      {activeTab !== 'Inicio' &&
+        activeTab !== 'Explorar' &&
+        activeTab !== 'Mi perfil' && (
+          <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-semibold">{activeTab}</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Módulo en preparación sobre la base de Supabase.
+            </p>
+          </section>
+        )}
     </main>
   );
 }
