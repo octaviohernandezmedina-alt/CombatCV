@@ -33,6 +33,7 @@ export default function App() {
   const [requests, setRequests] = useState([]);
   const [loadingRequests, setLoadingRequests] = useState(false);
   const [requestsError, setRequestsError] = useState('');
+  const [updatingRequestId, setUpdatingRequestId] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
@@ -226,6 +227,27 @@ export default function App() {
     await loadRequests();
   }
 
+  async function handleUpdateRequestStatus(requestId, nextStatus) {
+    setRequestError('');
+    setRequestFeedback('');
+    setUpdatingRequestId(requestId);
+
+    const { error } = await supabase
+      .from('sparring_requests')
+      .update({ status: nextStatus })
+      .eq('id', requestId);
+
+    setUpdatingRequestId('');
+
+    if (error) {
+      setRequestError(error.message);
+      return;
+    }
+
+    setRequestFeedback(`Solicitud marcada como ${nextStatus}.`);
+    await loadRequests();
+  }
+
   function startRequestForProfile(profile) {
     setTargetProfileId(profile.id);
     setRequestDiscipline(profile.primary_discipline || DISCIPLINES[0]);
@@ -245,7 +267,7 @@ export default function App() {
           </p>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">
-          Fase 2 · Clasificación activa
+          Fase 3 · Gestión de encuentros
         </span>
       </header>
 
@@ -480,16 +502,42 @@ export default function App() {
             {!loadingRequests && !requestsError && requests.length > 0 && (
               <ul className="mt-4 space-y-3">
                 {requests.map((req) => (
-                  <li key={req.id} className="rounded-lg border border-slate-200 p-4">
-                    <p className="font-semibold">
-                      {req.requester_name} → {req.target_name}
-                    </p>
-                    <p className="text-sm text-slate-600">
-                      {req.discipline} · {req.zone_note} · {req.status || 'Pendiente'}
-                    </p>
-                    {req.message && (
-                      <p className="mt-1 text-sm text-slate-700">{req.message}</p>
-                    )}
+                  <li
+                    key={req.id}
+                    className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
+                  >
+                    <div>
+                      <p className="font-semibold">
+                        {req.requester_name} → {req.target_name}
+                      </p>
+                      <p className="text-sm text-slate-600">
+                        {req.discipline} · {req.zone_note} ·{' '}
+                        <span className="font-medium text-slate-800">
+                          {req.status || 'Pendiente'}
+                        </span>
+                      </p>
+                      {req.message && (
+                        <p className="mt-1 text-sm text-slate-700">{req.message}</p>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={updatingRequestId === req.id}
+                        onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
+                        className="rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                      >
+                        Aceptar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingRequestId === req.id}
+                        onClick={() => handleUpdateRequestStatus(req.id, 'Rechazada')}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        Rechazar
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
