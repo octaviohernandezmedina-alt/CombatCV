@@ -84,7 +84,7 @@ export default function App() {
 
     const { data, error } = await supabase
       .from('sparring_requests')
-      .select('id, requester_name, target_name, discipline, zone_note, message, status')
+      .select('id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -113,6 +113,41 @@ export default function App() {
       return matchesDiscipline && matchesRole && matchesQuery;
     });
   }, [profiles, searchQuery, selectedDiscipline, selectedRole]);
+
+  const rankingData = useMemo(() => {
+    const countsByProfileId = {};
+    const countsByTargetName = {};
+
+    for (const req of requests) {
+      if (req.target_profile_id) {
+        countsByProfileId[req.target_profile_id] =
+          (countsByProfileId[req.target_profile_id] || 0) + 1;
+      }
+      if (req.target_name) {
+        countsByTargetName[req.target_name] =
+          (countsByTargetName[req.target_name] || 0) + 1;
+      }
+    }
+
+    return profiles
+      .map((p) => ({
+        ...p,
+        requestsCount:
+          countsByProfileId[p.id] ?? countsByTargetName[p.full_name] ?? 0,
+      }))
+      .sort((a, b) => b.requestsCount - a.requestsCount);
+  }, [profiles, requests]);
+
+  const disciplineCounts = useMemo(() => {
+    const map = {};
+    for (const d of DISCIPLINES) map[d] = 0;
+    for (const p of profiles) {
+      if (p.primary_discipline) {
+        map[p.primary_discipline] = (map[p.primary_discipline] || 0) + 1;
+      }
+    }
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, [profiles]);
 
   async function handleCreateProfile(e) {
     e.preventDefault();
@@ -210,7 +245,7 @@ export default function App() {
           </p>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">
-          Fase 2 · Encuentros activos
+          Fase 2 · Clasificación activa
         </span>
       </header>
 
@@ -459,6 +494,56 @@ export default function App() {
                 ))}
               </ul>
             )}
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'Clasificación' && (
+        <div className="space-y-6">
+          <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-semibold">Perfiles con más solicitudes de sparring</h2>
+            {rankingData.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-600">
+                Aún no hay perfiles suficientes para construir la clasificación.
+              </p>
+            ) : (
+              <ol className="mt-4 space-y-2">
+                {rankingData.map((p, idx) => (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-4 py-3"
+                  >
+                    <div>
+                      <span className="mr-2 font-semibold text-slate-500">
+                        #{idx + 1}
+                      </span>
+                      <span className="font-semibold">{p.full_name}</span>
+                      <span className="ml-2 text-sm text-slate-600">
+                        {p.primary_discipline} · {p.city_zone}
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-800">
+                      {p.requestsCount} {p.requestsCount === 1 ? 'solicitud' : 'solicitudes'}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-semibold">Perfiles registrados por disciplina</h2>
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+              {disciplineCounts.map(([discipline, count]) => (
+                <li
+                  key={discipline}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <span>{discipline}</span>
+                  <span className="font-semibold">{count}</span>
+                </li>
+              ))}
+            </ul>
           </section>
         </div>
       )}
