@@ -1462,4 +1462,88 @@ export default function App() {
                     <button
                       type="button"
                       disabled={busyActionId === p.id}
-                      onClick={() =>
+                      onClick={() => handleSetApproval(p.id, 'approved')}
+                      className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      Aprobar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyActionId === p.id}
+                      onClick={() => handleSetApproval(p.id, 'rejected')}
+                      className="rounded-full border border-white/15 bg-[#14181f] px-3 py-1.5 text-xs font-semibold text-zinc-200 disabled:opacity-50"
+                    >
+                      Rechazar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyActionId === p.id}
+                      onClick={() => handleStartEdit(p)}
+                      className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-black disabled:opacity-50"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyActionId === p.id}
+                      onClick={() => handleDeleteProfile(p)}
+                      className="rounded-full border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-bold text-rose-300 disabled:opacity-50"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {selectedProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur"
+          onClick={closeModal}
+        >
+          <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="rounded-full border border-white/20 bg-black px-3 py-1 text-xs font-bold uppercase text-white"
+              >
+                Cerrar
+              </button>
+            </div>
+            <AthletePosterCard
+              profile={selectedProfile}
+              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
+              postsCount={postsCountByProfile[selectedProfile.id] || 0}
+              canManage={canManageProfile(selectedProfile)}
+              isMine={Boolean(sessionUser && selectedProfile.user_id === sessionUser.id)}
+              onSparrow={startRequestForProfile}
+              onShare={handleShareCard}
+              onEdit={handleStartEdit}
+              onDelete={handleDeleteProfile}
+              copiedId={copiedId}
+            />
+          </div>
+        </div>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-white/10 bg-[#07080a]/95 px-1 py-1.5 backdrop-blur md:hidden">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-xl px-2.5 py-2 text-[11px] font-bold ${
+              activeTab === tab.id ? 'bg-white text-black' : 'text-zinc-400'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
