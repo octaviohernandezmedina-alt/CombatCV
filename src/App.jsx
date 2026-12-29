@@ -15,7 +15,13 @@ const DISCIPLINES = [
 ];
 
 const ROLES = ['Atleta', 'Coach', 'Gimnasio / Dojo'];
-const SKILL_LEVELS = ['Principiante', 'Intermedio', 'Avanzado', 'Competidor', 'Profesional'];
+const SKILL_LEVELS = [
+  'Principiante',
+  'Intermedio',
+  'Avanzado',
+  'Competidor',
+  'Profesional',
+];
 const TABS = ['Inicio', 'Explorar', 'Encuentros', 'Clasificación', 'Mi perfil'];
 
 export default function App() {
@@ -23,6 +29,10 @@ export default function App() {
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
+
+  const [requests, setRequests] = useState([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+  const [requestsError, setRequestsError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
@@ -38,6 +48,15 @@ export default function App() {
   const [saveMessage, setSaveMessage] = useState('');
   const [saveError, setSaveError] = useState('');
 
+  const [requesterName, setRequesterName] = useState('');
+  const [targetProfileId, setTargetProfileId] = useState('');
+  const [requestDiscipline, setRequestDiscipline] = useState(DISCIPLINES[0]);
+  const [zoneNote, setZoneNote] = useState('CDMX');
+  const [requestMessage, setRequestMessage] = useState('');
+  const [sendingRequest, setSendingRequest] = useState(false);
+  const [requestFeedback, setRequestFeedback] = useState('');
+  const [requestError, setRequestError] = useState('');
+
   async function loadProfiles() {
     setLoadingProfiles(true);
     setProfilesError('');
@@ -50,13 +69,35 @@ export default function App() {
     if (error) {
       setProfilesError(error.message);
     } else {
-      setProfiles(data || []);
+      const list = data || [];
+      setProfiles(list);
+      if (list.length > 0) {
+        setTargetProfileId((prev) => prev || list[0].id);
+      }
     }
     setLoadingProfiles(false);
   }
 
+  async function loadRequests() {
+    setLoadingRequests(true);
+    setRequestsError('');
+
+    const { data, error } = await supabase
+      .from('sparring_requests')
+      .select('id, requester_name, target_name, discipline, zone_note, message, status')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      setRequestsError(error.message);
+    } else {
+      setRequests(data || []);
+    }
+    setLoadingRequests(false);
+  }
+
   useEffect(() => {
     loadProfiles();
+    loadRequests();
   }, []);
 
   const filteredProfiles = useMemo(() => {
@@ -109,6 +150,56 @@ export default function App() {
     setActiveTab('Explorar');
   }
 
+  async function handleSendRequest(e) {
+    e.preventDefault();
+    setRequestFeedback('');
+    setRequestError('');
+
+    if (!requesterName.trim()) {
+      setRequestError('Escribe tu nombre para enviar la solicitud.');
+      return;
+    }
+
+    const target = profiles.find((p) => p.id === targetProfileId);
+    if (!target) {
+      setRequestError('Selecciona un perfil destino.');
+      return;
+    }
+
+    setSendingRequest(true);
+    const { error } = await supabase.from('sparring_requests').insert([
+      {
+        requester_name: requesterName.trim(),
+        target_profile_id: target.id,
+        target_name: target.full_name,
+        discipline: requestDiscipline,
+        zone_note: zoneNote.trim() || 'CDMX',
+        message: requestMessage.trim(),
+      },
+    ]);
+
+    setSendingRequest(false);
+
+    if (error) {
+      setRequestError(error.message);
+      return;
+    }
+
+    setRequesterName('');
+    setRequestMessage('');
+    setRequestFeedback('Solicitud de encuentro enviada.');
+    await loadRequests();
+  }
+
+  function startRequestForProfile(profile) {
+    setTargetProfileId(profile.id);
+    setRequestDiscipline(profile.primary_discipline || DISCIPLINES[0]);
+    setZoneNote(profile.city_zone || 'CDMX');
+    setRequestFeedback('');
+    setRequestError('');
+    setActiveTab('Encuentros');
+  }
+
   return (
     <main className="mx-auto max-w-4xl px-6 py-10 font-sans text-slate-900">
       <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
@@ -119,7 +210,7 @@ export default function App() {
           </p>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700">
-          Fase 2 · Roles y filtros
+          Fase 2 · Encuentros activos
         </span>
       </header>
 
@@ -219,20 +310,157 @@ export default function App() {
               {filteredProfiles.map((profile) => (
                 <li
                   key={profile.id}
-                  className="rounded-lg border border-slate-200 p-4"
+                  className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
                 >
-                  <p className="font-semibold">{profile.full_name}</p>
-                  <p className="text-sm text-slate-600">
-                    {(profile.role || 'Atleta')} · {(profile.skill_level || 'Principiante')} · {profile.primary_discipline} · {profile.city_zone}
-                  </p>
-                  {profile.bio && (
-                    <p className="mt-1 text-sm text-slate-700">{profile.bio}</p>
-                  )}
+                  <div>
+                    <p className="font-semibold">{profile.full_name}</p>
+                    <p className="text-sm text-slate-600">
+                      {profile.role || 'Atleta'} · {profile.skill_level || 'Principiante'} ·{' '}
+                      {profile.primary_discipline} · {profile.city_zone}
+                    </p>
+                    {profile.bio && (
+                      <p className="mt-1 text-sm text-slate-700">{profile.bio}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => startRequestForProfile(profile)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                  >
+                    Pedir sparring
+                  </button>
                 </li>
               ))}
             </ul>
           )}
         </section>
+      )}
+
+      {activeTab === 'Encuentros' && (
+        <div className="space-y-6">
+          <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-semibold">Solicitar sparring o sesión</h2>
+            {profiles.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-600">
+                Crea al menos un perfil en Mi perfil antes de enviar una solicitud.
+              </p>
+            ) : (
+              <form onSubmit={handleSendRequest} className="mt-4 space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-sm font-medium">Tu nombre</label>
+                    <input
+                      type="text"
+                      value={requesterName}
+                      onChange={(e) => setRequesterName(e.target.value)}
+                      placeholder="Ej. Diego Herrera"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium">Perfil destino</label>
+                    <select
+                      value={targetProfileId}
+                      onChange={(e) => setTargetProfileId(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      {profiles.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.full_name} ({p.primary_discipline})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-sm font-medium">Disciplina</label>
+                    <select
+                      value={requestDiscipline}
+                      onChange={(e) => setRequestDiscipline(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      {DISCIPLINES.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium">Zona / gimnasio</label>
+                    <input
+                      type="text"
+                      value={zoneNote}
+                      onChange={(e) => setZoneNote(e.target.value)}
+                      placeholder="Ej. CDMX · Del Valle"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium">Mensaje</label>
+                  <textarea
+                    rows={2}
+                    value={requestMessage}
+                    onChange={(e) => setRequestMessage(e.target.value)}
+                    placeholder="Ej. 5 rounds ligeros el sábado por la mañana."
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+
+                {requestError && <p className="text-sm text-red-600">{requestError}</p>}
+                {requestFeedback && (
+                  <p className="text-sm text-emerald-700">{requestFeedback}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={sendingRequest}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
+                </button>
+              </form>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-semibold">Solicitudes recientes</h2>
+            {loadingRequests && (
+              <p className="mt-3 text-sm text-slate-600">Cargando solicitudes...</p>
+            )}
+            {requestsError && (
+              <p className="mt-3 text-sm text-red-600">
+                Error al cargar solicitudes: {requestsError}
+              </p>
+            )}
+            {!loadingRequests && !requestsError && requests.length === 0 && (
+              <p className="mt-3 text-sm text-slate-600">
+                Todavía no hay solicitudes registradas.
+              </p>
+            )}
+            {!loadingRequests && !requestsError && requests.length > 0 && (
+              <ul className="mt-4 space-y-3">
+                {requests.map((req) => (
+                  <li key={req.id} className="rounded-lg border border-slate-200 p-4">
+                    <p className="font-semibold">
+                      {req.requester_name} → {req.target_name}
+                    </p>
+                    <p className="text-sm text-slate-600">
+                      {req.discipline} · {req.zone_note} · {req.status || 'Pendiente'}
+                    </p>
+                    {req.message && (
+                      <p className="mt-1 text-sm text-slate-700">{req.message}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       )}
 
       {activeTab === 'Mi perfil' && (
@@ -335,6 +563,7 @@ export default function App() {
 
       {activeTab !== 'Inicio' &&
         activeTab !== 'Explorar' &&
+        activeTab !== 'Encuentros' &&
         activeTab !== 'Mi perfil' && (
           <section className="rounded-xl border border-slate-200 bg-white p-6">
             <h2 className="text-lg font-semibold">{activeTab}</h2>
