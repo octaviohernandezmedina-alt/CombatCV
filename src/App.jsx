@@ -31,6 +31,7 @@ const ACTIVITY_TYPES = [
 ];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Rechazada'];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
+const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 
 const BASE_TABS = [
   { id: 'Inicio', label: 'Inicio' },
@@ -110,10 +111,13 @@ function CombatPosterCard({
   const levelCode = getLevelNumber(profile.skill_level);
   const medal = getMedalLabel(profile.skill_level);
   const codeTag = `COMBAT-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
+  const isApproved = profile.approval_status === 'approved';
+  const isRejected = profile.approval_status === 'rejected';
+  const cleanBio =
+    profile.bio && profile.bio !== PENDING_BIO_DEFAULT ? profile.bio : '';
 
   return (
     <article className="mx-auto w-full max-w-md rounded-[28px] border border-[#dfd2b8] bg-[#f7f2e7] p-4 text-[#161513] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-      {/* Cabecera estilo ficha de combate */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#161513] text-sm font-black text-[#f7f2e7]">
@@ -130,7 +134,6 @@ function CombatPosterCard({
         )}
       </div>
 
-      {/* Fotografía principal en B/N con contador inferior */}
       <div className="relative mt-3.5 aspect-[4/5] w-full overflow-hidden rounded-[22px] border border-[#d6c7aa] bg-[#1e1d1a]">
         {profile.photo_url ? (
           <img
@@ -161,7 +164,6 @@ function CombatPosterCard({
         </div>
       </div>
 
-      {/* Bloque oscuro de métricas */}
       <div className="mt-3.5 grid grid-cols-2 rounded-[20px] bg-[#161513] py-3.5 text-center text-[#f7f2e7]">
         <div className="border-r border-white/15 px-3">
           <p className="text-lg font-black text-[#f3d18a]">{requestsCount}</p>
@@ -179,7 +181,6 @@ function CombatPosterCard({
         </div>
       </div>
 
-      {/* Identidad y bio debajo */}
       <div className="mt-4 text-center">
         <h3 className="text-2xl font-black tracking-tight text-[#161513]">
           {profile.full_name}
@@ -187,14 +188,28 @@ function CombatPosterCard({
         <p className="mt-0.5 text-xs font-medium text-[#6f6758]">
           {codeTag} · {medal} · {profile.primary_discipline}
         </p>
-        {profile.bio && (
+
+        {!isApproved && (
+          <p
+            className={`mt-2.5 rounded-2xl border px-3.5 py-2 text-xs font-semibold ${
+              isRejected
+                ? 'border-rose-700/30 bg-rose-50 text-rose-800'
+                : 'border-[#e3d7be] bg-[#fbf8f1] text-[#6f6758]'
+            }`}
+          >
+            {isRejected
+              ? 'Perfil rechazado por administrador.'
+              : PENDING_BIO_DEFAULT}
+          </p>
+        )}
+
+        {cleanBio && (
           <p className="mt-2.5 rounded-2xl border border-[#e3d7be] bg-[#fbf8f1] px-3.5 py-2.5 text-xs leading-relaxed text-[#3a352c]">
-            {profile.bio}
+            {cleanBio}
           </p>
         )}
       </div>
 
-      {/* Acciones */}
       <div className="mt-4 space-y-2">
         <div className="grid grid-cols-2 gap-2">
           {isMine ? (
@@ -330,6 +345,7 @@ export default function App() {
 
   const [requests, setRequests] = useState([]);
   const [statusFilter, setStatusFilter] = useState('Todas');
+  const [adminFilter, setAdminFilter] = useState('all');
   const [adminNotice, setAdminNotice] = useState('');
   const [busyActionId, setBusyActionId] = useState('');
 
@@ -467,6 +483,20 @@ export default function App() {
     );
   }, [profiles, isAdmin, sessionUser]);
 
+  const adminFilteredProfiles = useMemo(() => {
+    if (adminFilter === 'all') return profiles;
+    return profiles.filter(
+      (p) => (p.approval_status || 'pending') === adminFilter
+    );
+  }, [profiles, adminFilter]);
+
+  const pendingCount = useMemo(
+    () =>
+      profiles.filter((p) => (p.approval_status || 'pending') === 'pending')
+        .length,
+    [profiles]
+  );
+
   const requestsCountByProfile = useMemo(() => {
     const map = {};
     for (const req of requests) {
@@ -537,7 +567,7 @@ export default function App() {
             skill_level: 'Principiante',
             primary_discipline: DISCIPLINES[0],
             city_zone: 'CDMX',
-            bio: 'Pendiente de validación por administrador.',
+            bio: PENDING_BIO_DEFAULT,
             approval_status: 'pending',
           },
         ]);
@@ -594,7 +624,7 @@ export default function App() {
     setCityZone(profile.city_zone || 'CDMX');
     setPhotoUrl(profile.photo_url || '');
     setPhotoFile(null);
-    setBio(profile.bio || '');
+    setBio(profile.bio === PENDING_BIO_DEFAULT ? '' : profile.bio || '');
     setSaveError('');
     setSaveMessage('');
     setActiveTab('Mi carta');
@@ -624,17 +654,27 @@ export default function App() {
       setAdminNotice('Debes iniciar sesión como Administrador General.');
       return;
     }
+    const target = profiles.find((p) => p.id === profileId);
+    const updates = { approval_status: nextStatus };
+    if (nextStatus === 'approved' && target?.bio === PENDING_BIO_DEFAULT) {
+      updates.bio = 'Disponible para entrenar y hacer sparring en CDMX.';
+    }
+
     setBusyActionId(profileId);
     const { error } = await supabase
       .from('profiles')
-      .update({ approval_status: nextStatus })
+      .update(updates)
       .eq('id', profileId);
     setBusyActionId('');
     if (error) {
       setAdminNotice(`Error al actualizar cuenta: ${error.message}`);
       return;
     }
-    setAdminNotice(`Cuenta marcada como ${nextStatus}.`);
+    setAdminNotice(
+      nextStatus === 'approved'
+        ? 'Cuenta aprobada y visible en Comunidad.'
+        : `Cuenta marcada como ${nextStatus}.`
+    );
     await loadAll();
   }
 
@@ -1347,7 +1387,7 @@ export default function App() {
                         ? 'Administrador General activo.'
                         : myProfile?.approval_status === 'approved'
                         ? 'Perfil aprobado. Solo puedes editar tu carta.'
-                        : 'Tu perfil ha sido creado, ahora espera a que un administrador te valide.'}
+                        : PENDING_BIO_DEFAULT}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -1497,15 +1537,27 @@ export default function App() {
               <h2 className="text-lg font-black uppercase">
                 Panel Administrador General
               </h2>
-              <span className="text-xs text-[#6f6758]">
-                {profiles.length} cuentas registradas
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-[#6f6758]">
+                  {pendingCount} pendientes · {profiles.length} total
+                </span>
+                <select
+                  value={adminFilter}
+                  onChange={(e) => setAdminFilter(e.target.value)}
+                  className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-1.5 text-xs font-bold"
+                >
+                  <option value="all">Todas</option>
+                  <option value="pending">Pendientes</option>
+                  <option value="approved">Aprobadas</option>
+                  <option value="rejected">Rechazadas</option>
+                </select>
+              </div>
             </div>
             {adminNotice && (
               <p className="text-xs font-bold text-[#8d7443]">{adminNotice}</p>
             )}
             <div className="space-y-3">
-              {profiles.map((p) => (
+              {adminFilteredProfiles.map((p) => (
                 <div
                   key={p.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e0d4bc] bg-white p-4"
