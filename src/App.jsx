@@ -209,13 +209,19 @@ function AthletePosterCard({
 
       <div className="space-y-2 p-5 pt-4">
         <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => onSparrow(profile)}
-            className="rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#e04300]"
-          >
-            Pedir sparring
-          </button>
+          {isMine ? (
+            <div className="flex items-center justify-center rounded-full border border-white/10 bg-[#12161c] px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              Tu carta
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onSparrow(profile)}
+              className="rounded-full bg-[#fc4c02] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-[#e04300]"
+            >
+              Pedir sparring
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onShare(profile)}
@@ -319,6 +325,22 @@ export default function App() {
     return [...BASE_TABS, { id: 'Admin', label: 'Admin' }];
   }, [isAdmin]);
 
+  const myProfile = useMemo(
+    () =>
+      sessionUser
+        ? profiles.find((p) => p.user_id === sessionUser.id) || null
+        : null,
+    [profiles, sessionUser]
+  );
+
+  const availableTargets = useMemo(
+    () =>
+      profiles.filter(
+        (p) => p.approval_status === 'approved' && p.id !== myProfile?.id
+      ),
+    [profiles, myProfile]
+  );
+
   async function loadAll() {
     setLoadingProfiles(true);
     setProfilesError('');
@@ -343,10 +365,6 @@ export default function App() {
     } else {
       const list = pRes.data || [];
       setProfiles(list);
-      const approved = list.filter((p) => p.approval_status === 'approved');
-      if (approved.length > 0) {
-        setTargetProfileId((prev) => prev || approved[0].id);
-      }
       const params = new URLSearchParams(window.location.search);
       const cardId = params.get('card');
       if (cardId) {
@@ -362,6 +380,17 @@ export default function App() {
     if (!reqRes.error) setRequests(reqRes.data || []);
     setLoadingProfiles(false);
   }
+
+  useEffect(() => {
+    if (availableTargets.length === 0) {
+      setTargetProfileId('');
+      return;
+    }
+    const stillValid = availableTargets.some((p) => p.id === targetProfileId);
+    if (!stillValid) {
+      setTargetProfileId(availableTargets[0].id);
+    }
+  }, [availableTargets, targetProfileId]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -383,14 +412,6 @@ export default function App() {
     setPhotoPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [photoFile]);
-
-  const myProfile = useMemo(
-    () =>
-      sessionUser
-        ? profiles.find((p) => p.user_id === sessionUser.id) || null
-        : null,
-    [profiles, sessionUser]
-  );
 
   const visibleCommunityProfiles = useMemo(() => {
     if (isAdmin) return profiles;
@@ -716,13 +737,21 @@ export default function App() {
     e.preventDefault();
     setRequestError('');
     setRequestFeedback('');
+
     const sender = (requesterName.trim() || myProfile?.full_name || '').trim();
     if (!sender) {
       setRequestError('Escribe tu nombre.');
       return;
     }
-    const target = profiles.find((p) => p.id === targetProfileId);
-    if (!target) return;
+    const target = availableTargets.find((p) => p.id === targetProfileId);
+    if (!target) {
+      setRequestError('Selecciona otro perfil distinto para enviar sparring.');
+      return;
+    }
+    if (myProfile && target.id === myProfile.id) {
+      setRequestError('No puedes enviarte una solicitud de sparring a ti mismo.');
+      return;
+    }
 
     setSendingRequest(true);
     const { error } = await supabase.from('sparring_requests').insert([
@@ -763,6 +792,12 @@ export default function App() {
   }
 
   function startRequestForProfile(profile) {
+    if (myProfile && profile.id === myProfile.id) {
+      setRequestError('No puedes enviarte una solicitud de sparring a ti mismo.');
+      setActiveTab('Encuentros');
+      return;
+    }
+    setRequestError('');
     setSelectedProfile(null);
     setTargetProfileId(profile.id);
     setRequestDiscipline(profile.primary_discipline || DISCIPLINES[0]);
@@ -1057,68 +1092,72 @@ export default function App() {
               <h2 className="text-lg font-black uppercase text-white">
                 Solicitar sparring
               </h2>
-              <form onSubmit={handleSendRequest} className="mt-4 space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    type="text"
-                    value={requesterName || myProfile?.full_name || ''}
-                    onChange={(e) => setRequesterName(e.target.value)}
-                    placeholder="Tu nombre"
-                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                  />
-                  <select
-                    value={targetProfileId}
-                    onChange={(e) => setTargetProfileId(e.target.value)}
-                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                  >
-                    {profiles
-                      .filter((p) => p.approval_status === 'approved')
-                      .map((p) => (
+              {availableTargets.length === 0 ? (
+                <p className="mt-3 text-sm text-zinc-400">
+                  No hay otros perfiles aprobados disponibles para sparring todavía.
+                </p>
+              ) : (
+                <form onSubmit={handleSendRequest} className="mt-4 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      value={requesterName || myProfile?.full_name || ''}
+                      onChange={(e) => setRequesterName(e.target.value)}
+                      placeholder="Tu nombre"
+                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    />
+                    <select
+                      value={targetProfileId}
+                      onChange={(e) => setTargetProfileId(e.target.value)}
+                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    >
+                      {availableTargets.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.full_name} ({p.primary_discipline})
                         </option>
                       ))}
-                  </select>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <select
-                    value={requestDiscipline}
-                    onChange={(e) => setRequestDiscipline(e.target.value)}
-                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                  >
-                    {DISCIPLINES.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    value={zoneNote}
-                    onChange={(e) => setZoneNote(e.target.value)}
-                    placeholder="Zona / gimnasio"
-                    className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    </select>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <select
+                      value={requestDiscipline}
+                      onChange={(e) => setRequestDiscipline(e.target.value)}
+                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    >
+                      {DISCIPLINES.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={zoneNote}
+                      onChange={(e) => setZoneNote(e.target.value)}
+                      placeholder="Zona / gimnasio"
+                      className="rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={requestMessage}
+                    onChange={(e) => setRequestMessage(e.target.value)}
+                    placeholder="Mensaje..."
+                    className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
                   />
-                </div>
-                <textarea
-                  rows={2}
-                  value={requestMessage}
-                  onChange={(e) => setRequestMessage(e.target.value)}
-                  placeholder="Mensaje..."
-                  className="w-full rounded-xl border border-white/10 bg-[#07080a] px-3.5 py-2 text-sm text-white"
-                />
-                {requestError && <p className="text-sm text-rose-400">{requestError}</p>}
-                {requestFeedback && (
-                  <p className="text-sm text-emerald-400">{requestFeedback}</p>
-                )}
-                <button
-                  type="submit"
-                  disabled={sendingRequest}
-                  className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase text-white"
-                >
-                  {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
-                </button>
-              </form>
+                  {requestError && <p className="text-sm text-rose-400">{requestError}</p>}
+                  {requestFeedback && (
+                    <p className="text-sm text-emerald-400">{requestFeedback}</p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={sendingRequest}
+                    className="rounded-full bg-[#fc4c02] px-5 py-2.5 text-xs font-black uppercase text-white"
+                  >
+                    {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
+                  </button>
+                </form>
+              )}
             </section>
 
             <section className="rounded-[28px] border border-white/10 bg-[#0d0f12] p-6">
@@ -1423,88 +1462,4 @@ export default function App() {
                     <button
                       type="button"
                       disabled={busyActionId === p.id}
-                      onClick={() => handleSetApproval(p.id, 'approved')}
-                      className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
-                    >
-                      Aprobar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleSetApproval(p.id, 'rejected')}
-                      className="rounded-full border border-white/15 bg-[#14181f] px-3 py-1.5 text-xs font-semibold text-zinc-200 disabled:opacity-50"
-                    >
-                      Rechazar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleStartEdit(p)}
-                      className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-black disabled:opacity-50"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleDeleteProfile(p)}
-                      className="rounded-full border border-rose-500/40 bg-rose-950/40 px-3 py-1.5 text-xs font-bold text-rose-300 disabled:opacity-50"
-                    >
-                      Eliminar
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-      </main>
-
-      {selectedProfile && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur"
-          onClick={closeModal}
-        >
-          <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex justify-end">
-              <button
-                type="button"
-                onClick={closeModal}
-                className="rounded-full border border-white/20 bg-black px-3 py-1 text-xs font-bold uppercase text-white"
-              >
-                Cerrar
-              </button>
-            </div>
-            <AthletePosterCard
-              profile={selectedProfile}
-              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
-              postsCount={postsCountByProfile[selectedProfile.id] || 0}
-              canManage={canManageProfile(selectedProfile)}
-              isMine={Boolean(sessionUser && selectedProfile.user_id === sessionUser.id)}
-              onSparrow={startRequestForProfile}
-              onShare={handleShareCard}
-              onEdit={handleStartEdit}
-              onDelete={handleDeleteProfile}
-              copiedId={copiedId}
-            />
-          </div>
-        </div>
-      )}
-
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-white/10 bg-[#07080a]/95 px-1 py-1.5 backdrop-blur md:hidden">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`rounded-xl px-2.5 py-2 text-[11px] font-bold ${
-              activeTab === tab.id ? 'bg-white text-black' : 'text-zinc-400'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
-    </div>
-  );
-}
+                      onClick={() =>
