@@ -404,7 +404,7 @@ function CombatPosterCard({
         </div>
       </div>
 
-      {!isClubProfile(profile) && onChangeMode && (
+      {!isClubProfile(profile) && isMine && onChangeMode && (
         <div className="mt-2.5 flex flex-wrap gap-1 rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-1">
           {CARD_MODES.map((m) => (
             <button
