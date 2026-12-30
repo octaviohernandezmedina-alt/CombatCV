@@ -33,6 +33,16 @@ const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
+const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
+
+const DEFAULT_UI_COPY = {
+  heroEyebrow: 'Unidos en combate',
+  heroTitle: 'Cartas de combate, tablero y sparring en CDMX.',
+  heroSubtitle:
+    'Cada correo registra y vincula una única carta en espera de validación del administrador. Revisa la comunidad, publica convocatorias y coordina encuentros.',
+  pendingBannerText:
+    'Tu perfil ha sido creado, ahora espera a que un administrador te valide.',
+};
 
 const BASE_TABS = [
   { id: 'Inicio', label: 'Inicio' },
@@ -41,6 +51,16 @@ const BASE_TABS = [
   { id: 'Encuentros', label: 'Encuentros' },
   { id: 'Mi carta', label: 'Mi carta' },
 ];
+
+function loadSavedCopy() {
+  try {
+    const raw = localStorage.getItem(COPY_STORAGE_KEY);
+    if (!raw) return DEFAULT_UI_COPY;
+    return { ...DEFAULT_UI_COPY, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_UI_COPY;
+  }
+}
 
 function getProfileDisciplines(profile) {
   if (Array.isArray(profile?.disciplines) && profile.disciplines.length > 0) {
@@ -373,6 +393,9 @@ export default function App() {
   const [authMessage, setAuthMessage] = useState('');
   const [authError, setAuthError] = useState('');
 
+  const [uiCopy, setUiCopy] = useState(loadSavedCopy);
+  const [copySavedNotice, setCopySavedNotice] = useState('');
+
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
@@ -473,11 +496,63 @@ export default function App() {
     });
   }
 
+  async function handleSaveUiCopy(e) {
+    e.preventDefault();
+    setCopySavedNotice('Guardando para todos...');
+
+    const { error } = await supabase.from('app_settings').upsert(
+      {
+        key: 'ui_copy',
+        value: uiCopy,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' }
+    );
+
+    if (error) {
+      setCopySavedNotice(`Error al guardar: ${error.message}`);
+      return;
+    }
+
+    try {
+      localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
+    } catch {
+      // ignore
+    }
+
+    setCopySavedNotice('Guardado para todos los socios.');
+    setTimeout(() => setCopySavedNotice(''), 2500);
+  }
+
+  async function handleResetUiCopy() {
+    setUiCopy(DEFAULT_UI_COPY);
+    setCopySavedNotice('Restaurando...');
+    const { error } = await supabase.from('app_settings').upsert(
+      {
+        key: 'ui_copy',
+        value: DEFAULT_UI_COPY,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' }
+    );
+    if (error) {
+      setCopySavedNotice(`Error al restaurar: ${error.message}`);
+      return;
+    }
+    try {
+      localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(DEFAULT_UI_COPY));
+    } catch {
+      // ignore
+    }
+    setCopySavedNotice('Textos restaurados para todos.');
+    setTimeout(() => setCopySavedNotice(''), 2500);
+  }
+
   async function loadAll() {
     setLoadingProfiles(true);
     setProfilesError('');
 
-    const [pRes, postRes, reqRes] = await Promise.all([
+    const [pRes, postRes, reqRes, settingsRes] = await Promise.all([
       supabase
         .from('profiles')
         .select('id, user_id, full_name, nickname, fight_record, role, skill_level, primary_discipline, disciplines, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
@@ -490,7 +565,22 @@ export default function App() {
         .from('sparring_requests')
         .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status')
         .order('created_at', { ascending: false }),
+      supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'ui_copy')
+        .maybeSingle(),
     ]);
+
+    if (!settingsRes.error && settingsRes.data?.value) {
+      const mergedCopy = { ...DEFAULT_UI_COPY, ...settingsRes.data.value };
+      setUiCopy(mergedCopy);
+      try {
+        localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(mergedCopy));
+      } catch {
+        // ignore
+      }
+    }
 
     if (pRes.error) {
       setProfilesError(pRes.error.message);
@@ -706,9 +796,7 @@ export default function App() {
         }
         await loadAll();
       }
-      setAuthMessage(
-        'Tu perfil ha sido creado, ahora espera a que un administrador te valide.'
-      );
+      setAuthMessage(uiCopy.pendingBannerText);
     } else {
       const { error } = await supabase.auth.signInWithPassword({
         email: authEmail.trim(),
@@ -936,7 +1024,7 @@ export default function App() {
         ? 'Carta actualizada.'
         : isAdmin
         ? 'Carta creada y aprobada.'
-        : 'Tu perfil ha sido creado, ahora espera a que un administrador te valide.'
+        : uiCopy.pendingBannerText
     );
     await loadAll();
     setActiveTab('Comunidad');
@@ -1173,9 +1261,11 @@ export default function App() {
             onClick={() => setActiveTab('Inicio')}
             className="flex min-w-0 items-center gap-2 text-left"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#161513] text-xs font-black text-[#f7f2e7]">
-              CC
-            </div>
+            <img
+              src="/logo.jpeg"
+              alt="CombatCV"
+              className="h-8 w-8 shrink-0 rounded-lg border border-[#d6c29a] object-cover"
+            />
             <div className="min-w-0">
               <h1 className="truncate text-sm font-black uppercase tracking-wider">
                 CombatCV
@@ -1243,13 +1333,13 @@ export default function App() {
         {activeTab === 'Inicio' && (
           <section className="rounded-3xl border border-[#e0d4bc] bg-[#fbf8f1] p-5 sm:p-7">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#8d7443]">
-              Red interclubes
+              {uiCopy.heroEyebrow}
             </p>
             <h2 className="mt-1.5 text-2xl font-black tracking-tight sm:text-4xl">
-              Open mats, entrenar juntos y cartas de combate en CDMX.
+              {uiCopy.heroTitle}
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[#5c5447]">
-              Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.
+              {uiCopy.heroSubtitle}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
@@ -1802,7 +1892,7 @@ export default function App() {
                         ? 'Administrador General activo.'
                         : myProfile?.approval_status === 'approved'
                         ? 'Perfil aprobado y visible en Comunidad.'
-                        : PENDING_BIO_DEFAULT}
+                        : uiCopy.pendingBannerText}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -2006,13 +2096,68 @@ export default function App() {
         )}
 
         {activeTab === 'Admin' && isAdmin && (
-          <section className="space-y-3.5 rounded-2xl border border-[#c6a769] bg-[#fbf8f1] p-4">
+          <section className="space-y-4 rounded-2xl border border-[#c6a769] bg-[#fbf8f1] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-black uppercase">Admin General</h2>
               <span className="text-xs text-[#6f6758]">
                 {pendingCount} pend. · {noPhotoCount} sin foto · {profiles.length} total
               </span>
             </div>
+
+            <form
+              onSubmit={handleSaveUiCopy}
+              className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-3.5"
+            >
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#8d7443]">
+                Textos globales de portada (para todos los socios)
+              </h3>
+              <input
+                type="text"
+                value={uiCopy.heroEyebrow}
+                onChange={(e) =>
+                  setUiCopy((prev) => ({ ...prev, heroEyebrow: e.target.value }))
+                }
+                placeholder="Etiqueta superior"
+                className="w-full rounded-xl border border-[#d6c7aa] bg-[#fbf8f1] px-3 py-2 text-sm"
+              />
+              <input
+                type="text"
+                value={uiCopy.heroTitle}
+                onChange={(e) =>
+                  setUiCopy((prev) => ({ ...prev, heroTitle: e.target.value }))
+                }
+                placeholder="Título principal"
+                className="w-full rounded-xl border border-[#d6c7aa] bg-[#fbf8f1] px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={2}
+                value={uiCopy.heroSubtitle}
+                onChange={(e) =>
+                  setUiCopy((prev) => ({ ...prev, heroSubtitle: e.target.value }))
+                }
+                placeholder="Subtítulo de portada"
+                className="w-full rounded-xl border border-[#d6c7aa] bg-[#fbf8f1] px-3 py-2 text-sm"
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f3d18a]"
+                >
+                  Guardar para todos
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetUiCopy}
+                  className="rounded-full border border-[#d6c7aa] bg-[#fbf8f1] px-3.5 py-2 text-xs font-bold"
+                >
+                  Restaurar
+                </button>
+              </div>
+              {copySavedNotice && (
+                <p className="text-xs font-bold text-[#8d7443]">{copySavedNotice}</p>
+              )}
+            </form>
+
             <div className="grid gap-2 sm:grid-cols-2">
               <input
                 type="text"
