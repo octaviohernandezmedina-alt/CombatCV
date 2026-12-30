@@ -442,10 +442,15 @@ export default function App() {
   }
 
   useEffect(() => {
-    const key = 'combatcv_boot_reload_v1';
-    if (!sessionStorage.getItem(key)) {
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    const key = 'combatcv_pwa_fix_v2';
+    if (isStandalone && !sessionStorage.getItem(key)) {
       sessionStorage.setItem(key, '1');
-      window.location.reload();
+      const url = new URL(window.location.href);
+      url.searchParams.set('pwa', '1');
+      window.location.replace(url.toString());
     }
   }, []);
 
