@@ -232,144 +232,155 @@ function CombatPosterCard({
   const recordText = (profile.fight_record || DEFAULT_RECORD).trim();
 
   return (
-    <article className="mx-auto flex min-h-[82vh] w-full max-w-md flex-col justify-between overflow-hidden rounded-[32px] border border-[#e6dcc8] bg-gradient-to-b from-[#ffffff] via-[#faf7f0] to-[#efe5d3] text-[#161513] shadow-[0_24px_60px_rgba(22,21,19,0.14)]">
-      <div>
-        <div className="relative overflow-hidden px-5 pt-5 pb-2">
-          <div className="pointer-events-none absolute -right-14 top-4 h-72 w-72 rounded-full bg-[#c6a769]/25 blur-3xl" />
-          <div className="pointer-events-none absolute -left-16 bottom-2 h-56 w-56 rounded-full bg-[#e6d7ba]/80 blur-3xl" />
+    <article className="mx-auto w-full max-w-md overflow-hidden rounded-[34px] border border-[#e6dcc8] bg-gradient-to-b from-[#ffffff] via-[#faf6ee] to-[#f2eadc] text-[#161513] shadow-[0_24px_60px_rgba(22,21,19,0.14)]">
+      <div className="flex items-center justify-between border-b border-[#ece3d1]/80 bg-white/80 px-5 py-3 backdrop-blur">
+        <div className="flex items-center gap-2">
+          <ClubEmblem size="sm" />
+          <BrandWordmark size="sm" />
+        </div>
+        <span className="rounded-full border border-[#e2d4b7] bg-[#faf6ee] px-2.5 py-0.5 text-[10px] font-bold text-[#8d7443]">
+          {isMine ? 'Tu carta' : codeTag}
+        </span>
+      </div>
 
-          <div className="relative z-10 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ClubEmblem size="sm" />
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e4d7be] bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#5c5447]">
-                <SubtleIcon kind="Comunidad" className="h-3.5 w-3.5 text-[#9c7a38]" />
-                {profile.primary_discipline || 'Combate'}
-              </span>
+      <div className="relative overflow-hidden px-5 pt-4 pb-2">
+        <div className="pointer-events-none absolute -right-12 top-6 h-64 w-64 rounded-full bg-[#c6a769]/25 blur-3xl" />
+        <div className="pointer-events-none absolute left-1/2 top-16 h-56 w-56 -translate-x-1/2 rounded-full border-[18px] border-[#c6a769]/15" />
+
+        <div className="relative z-10 grid grid-cols-[1.05fr_0.95fr] items-end gap-2">
+          <div className="min-w-0 pb-4">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#161513] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#f3d18a]">
+              <SubtleIcon kind="trophy" className="h-3 w-3 text-[#f3d18a]" />
+              <span>{profile.primary_discipline || 'Combate'}</span>
             </div>
-            <span className="rounded-full border border-[#e4d7be] bg-white/95 px-3 py-1 text-[10px] font-bold text-[#8d7443]">
-              {isMine ? 'Tu carta' : codeTag}
-            </span>
+
+            <h3 className="mt-3 break-words text-3xl font-black leading-[1.02] tracking-tight text-[#161513]">
+              {profile.full_name}
+            </h3>
+
+            {profile.nickname && (
+              <p className="mt-1 truncate text-xs font-bold text-[#9c7a38]">
+                “{profile.nickname}”
+              </p>
+            )}
+
+            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[#c6a769] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm">
+              <SubtleIcon kind="verified" className="h-3.5 w-3.5 text-white" />
+              <span>{isApproved ? 'Verificado' : `Medalla ${medal}`}</span>
+            </div>
           </div>
 
-          <div className="relative z-10 mt-4 grid grid-cols-[1.02fr_0.98fr] items-end gap-2">
-            <div className="min-w-0 pb-5">
-              <h3 className="break-words text-3xl font-black leading-[1.02] tracking-tight text-[#161513]">
-                {profile.full_name}
-              </h3>
-              {profile.nickname && (
-                <p className="mt-1 truncate text-xs font-bold text-[#9c7a38]">
-                  “{profile.nickname}”
-                </p>
-              )}
-              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#e2d4b7] bg-white/95 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#7d6027]">
-                <SubtleIcon kind="verified" className="h-3.5 w-3.5 text-[#9c7a38]" />
-                <span>{isApproved ? 'Verificado' : `Medalla ${medal}`}</span>
+          <div className="relative overflow-hidden rounded-t-[26px]">
+            {profile.photo_url ? (
+              <>
+                <img
+                  src={profile.photo_url}
+                  alt={profile.full_name}
+                  className="h-60 w-full object-cover object-top"
+                />
+                <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#faf6ee] to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#faf6ee] via-[#faf6ee]/80 to-transparent" />
+              </>
+            ) : (
+              <div className="flex h-60 w-full items-center justify-center bg-gradient-to-b from-white/80 to-[#faf6ee] text-4xl font-black text-[#161513]/20">
+                {(profile.full_name || 'CC').slice(0, 2).toUpperCase()}
               </div>
-              <p className="mt-2.5 inline-flex items-center gap-1 text-xs font-medium text-[#6f6758]">
-                <span>{profile.role || 'Atleta'} ·</span>
-                <SubtleIcon kind="pin" className="h-3.5 w-3.5 text-[#9c7a38]" />
-                <span>{profile.city_zone || 'CDMX'}</span>
-              </p>
-            </div>
-
-            <div className="relative flex justify-end overflow-hidden rounded-t-[26px]">
-              {profile.photo_url ? (
-                <>
-                  <img
-                    src={profile.photo_url}
-                    alt={profile.full_name}
-                    className="h-64 w-full object-cover object-top"
-                  />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#faf7f0] via-[#faf7f0]/75 to-transparent" />
-                </>
-              ) : (
-                <div className="flex h-64 w-full items-center justify-center bg-gradient-to-b from-white/75 to-transparent text-4xl font-black text-[#161513]/20">
-                  {(profile.full_name || 'CC').slice(0, 2).toUpperCase()}
-                </div>
-              )}
-            </div>
+            )}
           </div>
         </div>
+      </div>
 
-        <div className="relative z-10 -mt-3 grid grid-cols-3 gap-2 px-4">
-          <div className="rounded-2xl border border-white bg-white/95 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)]">
-            <p className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold text-[#7a7263]">
-              <SubtleIcon kind="trophy" className="h-3.5 w-3.5 text-[#9c7a38]" />
-              Récord
-            </p>
-            <p className="mt-1 truncate text-sm font-black text-[#161513]">
+      <div className="relative z-10 -mt-2 px-4">
+        <div className="grid grid-cols-4 divide-x divide-[#ece3d1] rounded-2xl border border-white bg-white/95 py-3 text-center shadow-[0_10px_26px_rgba(22,21,19,0.07)]">
+          <div className="px-1.5">
+            <p className="text-[10px] font-medium text-[#7a7263]">Récord</p>
+            <p className="mt-0.5 truncate text-xs font-black text-[#161513]">
               {recordText}
             </p>
           </div>
-          <div className="rounded-2xl border border-white bg-white/95 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)]">
-            <p className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold text-[#7a7263]">
-              <SubtleIcon kind="bolt" className="h-3.5 w-3.5 text-[#9c7a38]" />
-              Nivel
-            </p>
-            <p className="mt-1 truncate text-sm font-black text-[#9c7a38]">
+          <div className="px-1.5">
+            <p className="text-[10px] font-medium text-[#7a7263]">Nivel</p>
+            <p className="mt-0.5 truncate text-xs font-black text-[#b8924a]">
               {profile.skill_level || 'Base'}
             </p>
           </div>
-          <div className="rounded-2xl border border-white bg-white/95 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)]">
-            <p className="inline-flex items-center justify-center gap-1 text-[10px] font-semibold text-[#7a7263]">
-              <SubtleIcon kind="Encuentros" className="h-3.5 w-3.5 text-[#9c7a38]" />
-              Entrenos
-            </p>
-            <p className="mt-1 text-sm font-black text-[#161513]">
+          <div className="px-1.5">
+            <p className="text-[10px] font-medium text-[#7a7263]">Entrenos</p>
+            <p className="mt-0.5 text-xs font-black text-[#161513]">
               {requestsCount}
             </p>
           </div>
-        </div>
-
-        <div className="space-y-3 px-4 pt-3 text-xs">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white bg-white/95 px-4 py-3 shadow-[0_6px_18px_rgba(22,21,19,0.05)]">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#b8924a]" />
-              <div className="min-w-0">
-                <p className="truncate font-bold text-[#161513]">
-                  {profile.gym_name || profile.city_zone || 'CDMX'}
-                </p>
-                <p className="truncate text-[11px] text-[#6f6758]">
-                  {postsCount} convocatorias
-                  {profile.weight_class ? ` · ${profile.weight_class}` : ''}
-                  {profile.height_cm ? ` · ${profile.height_cm} cm` : ''}
-                </p>
-              </div>
-            </div>
-            {profile.schedule_note && (
-              <span className="shrink-0 rounded-full bg-[#faf6ee] px-2.5 py-1 text-[10px] font-semibold text-[#8d7443]">
-                {profile.schedule_note}
-              </span>
-            )}
-          </div>
-
-          <div className="rounded-2xl border border-white bg-white/95 p-4 shadow-[0_6px_18px_rgba(22,21,19,0.05)]">
-            <p className="text-[10px] font-black uppercase tracking-wider text-[#161513]">
-              Acerca de
-            </p>
-            {!isApproved && (
-              <p
-                className={`mt-1.5 text-[11px] font-semibold ${
-                  isRejected ? 'text-rose-700' : 'text-[#8d7443]'
-                }`}
-              >
-                {isRejected
-                  ? 'Perfil rechazado por administrador.'
-                  : PENDING_BIO_DEFAULT}
-              </p>
-            )}
-            <p className="mt-1 leading-relaxed text-[#4f493e]">
-              {cleanBio ||
-                `Disponible para entrenar juntos en ${profile.city_zone || 'CDMX'}.`}
+          <div className="px-1.5">
+            <p className="text-[10px] font-medium text-[#7a7263]">Estado</p>
+            <p className="mt-0.5 truncate text-[11px] font-black text-[#b8924a]">
+              {isApproved ? 'OK' : 'PEND.'}
             </p>
           </div>
         </div>
       </div>
 
-      <div className="space-y-2.5 p-4 pt-3 text-xs">
-        <div className="grid grid-cols-2 gap-2.5">
+      <div className="space-y-3 p-4 text-xs">
+        <div className="overflow-hidden rounded-2xl border border-white bg-white/95 shadow-[0_8px_22px_rgba(22,21,19,0.05)]">
+          <div className="flex items-center justify-between bg-[#f7f2e7]/80 px-3.5 py-2 text-[11px] font-bold text-[#8d7443]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#2563eb]" />
+              Actividad del club
+            </span>
+            <span>{postsCount} convoc.</span>
+          </div>
+          <div className="px-3.5 py-3">
+            <p className="font-bold text-[#161513]">
+              {profile.gym_name || profile.city_zone || 'CDMX'}
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#6f6758]">
+              {profile.role || 'Atleta'} · {profile.city_zone || 'CDMX'}
+              {profile.weight_class ? ` · ${profile.weight_class}` : ''}
+              {profile.height_cm ? ` · ${profile.height_cm} cm` : ''}
+            </p>
+            {profile.schedule_note && (
+              <p className="mt-1 text-[11px] text-[#8d7443]">
+                Horarios: {profile.schedule_note}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-white bg-white/95 p-4 shadow-[0_8px_22px_rgba(22,21,19,0.05)]">
+          <p className="text-[10px] font-black uppercase tracking-wider text-[#161513]">
+            About
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+            <div>
+              <p className="text-[#7a7263]">Nombre</p>
+              <p className="font-bold text-[#161513]">{profile.full_name}</p>
+            </div>
+            <div>
+              <p className="text-[#7a7263]">Base</p>
+              <p className="font-bold text-[#161513]">
+                {profile.gym_name || profile.city_zone || 'CDMX'}
+              </p>
+            </div>
+          </div>
+          {!isApproved && (
+            <p
+              className={`mt-2 text-[11px] font-semibold ${
+                isRejected ? 'text-rose-700' : 'text-[#8d7443]'
+              }`}
+            >
+              {isRejected
+                ? 'Perfil rechazado por administrador.'
+                : PENDING_BIO_DEFAULT}
+            </p>
+          )}
+          <p className="mt-2 leading-relaxed text-[#4f493e]">
+            {cleanBio ||
+              `Disponible para entrenar juntos en ${profile.city_zone || 'CDMX'}.`}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-0.5">
           {isMine ? (
-            <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#e5dac4] bg-white/90 px-3 py-2.5 font-bold uppercase text-[#6f6758]">
+            <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#e5dac4] bg-[#faf6ee] px-3 py-2.5 font-bold uppercase text-[#6f6758]">
               <SubtleIcon kind="Mi carta" className="h-3.5 w-3.5 text-[#9c7a38]" />
               Tu carta
             </div>
@@ -394,7 +405,7 @@ function CombatPosterCard({
         </div>
 
         {canManage && (onEdit || onDelete) && (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             {onEdit && (
               <button
                 type="button"
@@ -1995,8 +2006,20 @@ export default function App() {
             </section>
 
             {sessionUser && (editingId || !myProfile || isAdmin) && (
-              <div className="grid gap-5 lg:grid-cols-[1fr_1.05fr]">
-                <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+              <div className="grid gap-5 lg:grid-cols-[1.05fr_1fr]">
+                <div className="order-1 lg:order-2">
+                  <CombatPosterCard
+                    profile={previewProfile}
+                    requestsCount={editingId ? requestsCountByProfile[editingId] || 0 : 0}
+                    postsCount={editingId ? postsCountByProfile[editingId] || 0 : 0}
+                    isMine={Boolean(myProfile && editingId === myProfile.id)}
+                    onSparrow={() => setActiveTab('Encuentros')}
+                    onShare={handleShareCard}
+                    copiedId={copiedId}
+                  />
+                </div>
+
+                <section className="order-2 rounded-2xl border border-[#e5dac4] bg-white p-5 lg:order-1">
                   <h2 className="text-base font-black">
                     {editingId ? 'Editar carta' : 'Completar mi carta'}
                   </h2>
@@ -2143,15 +2166,6 @@ export default function App() {
                     </button>
                   </form>
                 </section>
-
-                <CombatPosterCard
-                  profile={previewProfile}
-                  requestsCount={editingId ? requestsCountByProfile[editingId] || 0 : 0}
-                  postsCount={editingId ? postsCountByProfile[editingId] || 0 : 0}
-                  onSparrow={() => setActiveTab('Encuentros')}
-                  onShare={handleShareCard}
-                  copiedId={copiedId}
-                />
               </div>
             )}
           </div>
