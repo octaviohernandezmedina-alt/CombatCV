@@ -2,24 +2,36 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 
-const tailwindScript = document.createElement('script');
-tailwindScript.src = 'https://cdn.tailwindcss.com';
-document.head.appendChild(tailwindScript);
-
 const baseStyle = document.createElement('style');
+baseStyle.id = 'combatcv-base-style';
 baseStyle.textContent = `
-  html, body {
+  html, body, #root {
     margin: 0;
-    background: #0b0d10;
-    color: #f1f5f9;
+    min-height: 100%;
+    background-color: #f4efe4;
+    color: #161513;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 `;
-document.head.appendChild(baseStyle);
+if (!document.getElementById('combatcv-base-style')) {
+  document.head.prepend(baseStyle);
+}
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+function mountApp() {
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+}
+
+if (!window.tailwind) {
+  const tailwindScript = document.createElement('script');
+  tailwindScript.src = 'https://cdn.tailwindcss.com';
+  tailwindScript.onload = mountApp;
+  tailwindScript.onerror = mountApp;
+  document.head.appendChild(tailwindScript);
+} else {
+  mountApp();
+}
