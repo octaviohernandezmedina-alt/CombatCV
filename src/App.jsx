@@ -24,7 +24,7 @@ const SKILL_LEVELS = [
 ];
 const ACTIVITY_TYPES = [
   'Open Mat',
-  'Sparring abierto',
+  'Entrenar juntos',
   'Interclub',
   'Seminario',
   'Aviso de gym',
@@ -166,7 +166,7 @@ function CombatPosterCard({
         <div className="border-r border-white/15 px-3">
           <p className="text-lg font-black text-[#f3d18a]">{requestsCount}</p>
           <p className="text-[10px] font-bold uppercase tracking-wider text-white/75">
-            Sparrings
+            Entrenos
           </p>
         </div>
         <div className="px-3">
@@ -220,7 +220,7 @@ function CombatPosterCard({
               onClick={() => onSparrow(profile)}
               className="rounded-full bg-[#161513] px-3 py-2.5 text-xs font-black uppercase text-[#f7f2e7]"
             >
-              Pedir sparring
+              Entrenar juntos
             </button>
           )}
           <button
@@ -303,7 +303,7 @@ function CommunityRowCard({
       <div className="mt-3 grid grid-cols-3 rounded-xl bg-[#161513] px-2 py-2 text-center text-[11px] font-bold text-[#f7f2e7]">
         <span className="truncate">{postsCount} conv.</span>
         <span className="truncate border-x border-white/15">
-          {requestsCount} spar.
+          {requestsCount} entr.
         </span>
         <span className="truncate text-[#f3d18a]">
           {medal.replace('Medalla ', '')}
@@ -699,7 +699,7 @@ export default function App() {
 
     const updates = { approval_status: nextStatus };
     if (nextStatus === 'approved' && target?.bio === PENDING_BIO_DEFAULT) {
-      updates.bio = 'Disponible para entrenar y hacer sparring en CDMX.';
+      updates.bio = 'Disponible para entrenar juntos en CDMX.';
     }
 
     setBusyActionId(profileId);
@@ -862,7 +862,7 @@ export default function App() {
       );
 
     if (hostProfile && myProfile && hostProfile.id === myProfile.id) {
-      setRequestError('No puedes enviarte una invitación a tu propio club.');
+      setRequestError('No puedes enviarte una invitación para entrenar juntos a tu propio club.');
       setActiveTab('Encuentros');
       return;
     }
@@ -874,7 +874,7 @@ export default function App() {
     setRequestDiscipline(post.discipline || DISCIPLINES[0]);
     setZoneNote(post.zone_note || 'CDMX');
     setRequestMessage(
-      `Sparring suave / pase para ${post.activity_type} (${post.club_name || post.author_name})${
+      `Entrenar juntos / pase para ${post.activity_type} (${post.club_name || post.author_name})${
         post.event_date ? ` · ${post.event_date}` : ''
       }.`
     );
@@ -897,7 +897,7 @@ export default function App() {
     setRequestFeedback('');
 
     if (!sessionUser) {
-      setRequestError('Inicia sesión en Mi carta para enviar solicitudes privadas.');
+      setRequestError('Inicia sesión en Mi carta para enviar invitaciones privadas.');
       return;
     }
     const sender = (requesterName.trim() || myProfile?.full_name || '').trim();
@@ -911,7 +911,7 @@ export default function App() {
       return;
     }
     if (myProfile && target.id === myProfile.id) {
-      setRequestError('No puedes enviarte una solicitud a ti mismo.');
+      setRequestError('No puedes enviarte una invitación para entrenar juntos a ti mismo.');
       return;
     }
 
@@ -958,7 +958,7 @@ export default function App() {
 
   function startRequestForProfile(profile) {
     if (myProfile && profile.id === myProfile.id) {
-      setRequestError('No puedes enviarte una solicitud de sparring a ti mismo.');
+      setRequestError('No puedes enviarte una invitación para entrenar juntos a ti mismo.');
       setActiveTab('Encuentros');
       return;
     }
@@ -1001,7 +1001,7 @@ export default function App() {
     primary_discipline: primaryDiscipline,
     city_zone: cityZone.trim() || 'CDMX',
     photo_url: photoPreview || photoUrl.trim(),
-    bio: bio.trim() || 'Disponible para sparring técnico en CDMX.',
+    bio: bio.trim() || 'Disponible para entrenar juntos en CDMX.',
     approval_status: isAdmin ? 'approved' : myProfile?.approval_status || 'pending',
   };
 
@@ -1057,7 +1057,7 @@ export default function App() {
               Red interclubes
             </p>
             <h2 className="mt-1.5 text-2xl font-black tracking-tight sm:text-4xl">
-              Open mats, sparrings abiertos y cartas de combate en CDMX.
+              Open mats, entrenar juntos y cartas de combate en CDMX.
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[#5c5447]">
               Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.
@@ -1093,7 +1093,7 @@ export default function App() {
             <div className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-black uppercase">
-                  Convocar Open Mat o Sparring
+                  Convocar Open Mat o Entrenar juntos
                 </h2>
                 <select
                   value={postFilterType}
@@ -1179,7 +1179,7 @@ export default function App() {
                   rows={3}
                   value={postContent}
                   onChange={(e) => setPostContent(e.target.value)}
-                  placeholder="Reglas de sparring, equipo requerido, rounds o cupo..."
+                  placeholder="Detalles del entreno, equipo requerido, rounds o cupo..."
                   className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                 />
                 {postFeedback && (
@@ -1336,7 +1336,7 @@ export default function App() {
           <div className="space-y-4">
             <section className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4">
               <h2 className="text-base font-black uppercase">
-                Invitar a sparring (privado)
+                Invitar a entrenar juntos (privado)
               </h2>
               {!sessionUser ? (
                 <p className="mt-2 text-sm text-[#6f6758]">
@@ -1392,7 +1392,7 @@ export default function App() {
                     rows={2}
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
-                    placeholder="Ej. Sparring suave, 3 rounds de boxeo..."
+                    placeholder="Ej. Entrenar juntos, técnica suave y 3 rounds..."
                     className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
                   {requestError && (
