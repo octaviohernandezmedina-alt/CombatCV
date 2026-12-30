@@ -127,116 +127,141 @@ function CombatPosterCard({
   const recordText = (profile.fight_record || DEFAULT_RECORD).trim();
 
   return (
-    <article className="mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-[#e5dac4] bg-white text-[#161513] shadow-lg">
-      <div className="bg-gradient-to-b from-[#faf6ee] to-[#f3ece0] px-5 pt-5 pb-4">
-        <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-[#8d7443]">
-          <span>{profile.primary_discipline || 'Combate'}</span>
-          <span>{isMine ? 'Tu carta' : codeTag}</span>
+    <article className="mx-auto w-full max-w-md overflow-hidden rounded-[32px] border border-[#ebe2d1] bg-gradient-to-b from-[#ffffff] via-[#faf7f0] to-[#f2eadc] text-[#161513] shadow-[0_24px_60px_rgba(22,21,19,0.12)]">
+      {/* Cabecera difuminada estilo ficha clara */}
+      <div className="relative overflow-hidden px-5 pt-5 pb-3">
+        <div className="pointer-events-none absolute -right-12 top-4 h-60 w-60 rounded-full bg-[#c6a769]/15 blur-2xl" />
+        <div className="pointer-events-none absolute left-1/2 top-24 flex -translate-x-1/2 items-center justify-center text-[116px] font-black tracking-tighter text-[#c6a769]/10 select-none">
+          CC
         </div>
 
-        <div className="mt-3 grid grid-cols-[1.1fr_0.9fr] items-end gap-3">
-          <div className="pb-1">
-            <h3 className="text-2xl font-black leading-tight text-[#161513]">
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#d6c29a] bg-white/90 text-[10px] font-black text-[#9c7a38] shadow-sm">
+              CC
+            </span>
+            <span className="rounded-full border border-[#e6dcc8] bg-white/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#6f6758] backdrop-blur-sm">
+              {profile.primary_discipline || 'Combate'}
+            </span>
+          </div>
+          <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-[10px] font-bold text-[#8d7443] shadow-sm">
+            {isMine ? 'Tu carta' : codeTag}
+          </span>
+        </div>
+
+        <div className="relative z-10 mt-3 grid grid-cols-[1.08fr_0.92fr] items-end gap-2">
+          <div className="pb-4">
+            <h3 className="text-[28px] font-black leading-[1.03] tracking-tight text-[#161513]">
               {profile.full_name}
             </h3>
             {profile.nickname && (
-              <p className="mt-0.5 text-xs font-bold text-[#9c7a38]">
+              <p className="mt-1 text-xs font-bold text-[#9c7a38]">
                 “{profile.nickname}”
               </p>
             )}
-            <p className="mt-2 inline-block rounded-full border border-[#d6c29a] bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#7d6027]">
-              {isApproved ? 'Verificado' : `Medalla ${medal}`}
+            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#e2d4b7] bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#7d6027] shadow-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#b8924a]" />
+              <span>{isApproved ? 'Verificado' : `Medalla ${medal}`}</span>
+            </div>
+            <p className="mt-2 text-[11px] font-medium text-[#6f6758]">
+              {profile.role || 'Atleta'} · {profile.city_zone || 'CDMX'}
             </p>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-[#e5dac4] bg-white">
+          <div className="relative flex justify-end">
             {profile.photo_url ? (
               <img
                 src={profile.photo_url}
                 alt={profile.full_name}
-                className="h-44 w-full object-cover object-top"
+                className="h-52 w-full rounded-t-[24px] object-cover object-top drop-shadow-[0_14px_24px_rgba(22,21,19,0.16)]"
               />
             ) : (
-              <div className="flex h-44 w-full items-center justify-center bg-[#f7f2e7] text-3xl font-black text-[#161513]/25">
+              <div className="flex h-52 w-full items-center justify-center rounded-t-[24px] bg-gradient-to-b from-white/70 to-[#e8decb]/60 text-4xl font-black text-[#161513]/20">
                 {(profile.full_name || 'CC').slice(0, 2).toUpperCase()}
               </div>
             )}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#faf7f0] via-[#faf7f0]/75 to-transparent" />
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-4 border-y border-[#ece3d1] bg-[#fcfaf5] py-2.5 text-center">
-        <div className="border-r border-[#ece3d1] px-1">
+      {/* 3 bloques separados estilo ficha limpia */}
+      <div className="relative z-10 -mt-1 grid grid-cols-3 gap-2 px-4">
+        <div className="rounded-2xl border border-white bg-white/90 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)] backdrop-blur-sm">
           <p className="text-[10px] font-semibold text-[#7a7263]">Récord</p>
-          <p className="truncate text-xs font-black">{recordText}</p>
+          <p className="mt-1 truncate text-sm font-black text-[#161513]">
+            {recordText}
+          </p>
         </div>
-        <div className="border-r border-[#ece3d1] px-1">
+        <div className="rounded-2xl border border-white bg-white/90 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)] backdrop-blur-sm">
           <p className="text-[10px] font-semibold text-[#7a7263]">Nivel</p>
-          <p className="truncate text-xs font-black text-[#9c7a38]">
+          <p className="mt-1 truncate text-sm font-black text-[#9c7a38]">
             {profile.skill_level || 'Base'}
           </p>
         </div>
-        <div className="border-r border-[#ece3d1] px-1">
+        <div className="rounded-2xl border border-white bg-white/90 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)] backdrop-blur-sm">
           <p className="text-[10px] font-semibold text-[#7a7263]">Entrenos</p>
-          <p className="text-xs font-black">{requestsCount}</p>
-        </div>
-        <div className="px-1">
-          <p className="text-[10px] font-semibold text-[#7a7263]">Convoc.</p>
-          <p className="text-xs font-black text-[#9c7a38]">{postsCount}</p>
+          <p className="mt-1 text-sm font-black text-[#161513]">
+            {requestsCount}
+          </p>
         </div>
       </div>
 
       <div className="space-y-3 p-4 text-xs">
-        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#ece3d1] bg-[#fcfaf5] p-3">
-          <div>
-            <p className="text-[10px] text-[#7a7263]">Gimnasio / Base</p>
-            <p className="font-bold">
-              {profile.gym_name || profile.city_zone || 'CDMX'}
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] text-[#7a7263]">Peso / Estatura</p>
-            <p className="font-bold">
-              {profile.weight_class || '—'}
-              {profile.height_cm ? ` · ${profile.height_cm} cm` : ''}
-            </p>
+        {/* Fila de actividad tipo "Now discussing" */}
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white bg-white/90 px-3.5 py-2.5 shadow-[0_6px_18px_rgba(22,21,19,0.05)]">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#b8924a]" />
+            <div className="min-w-0">
+              <p className="truncate font-bold text-[#161513]">
+                {profile.gym_name || profile.city_zone || 'CDMX'}
+              </p>
+              <p className="truncate text-[11px] text-[#6f6758]">
+                {postsCount} convocatorias
+                {profile.weight_class ? ` · ${profile.weight_class}` : ''}
+                {profile.height_cm ? ` · ${profile.height_cm} cm` : ''}
+              </p>
+            </div>
           </div>
           {profile.schedule_note && (
-            <p className="col-span-2 text-[11px] text-[#6f6758]">
-              Horarios: {profile.schedule_note}
-            </p>
+            <span className="shrink-0 rounded-full bg-[#faf6ee] px-2.5 py-1 text-[10px] font-semibold text-[#8d7443]">
+              {profile.schedule_note}
+            </span>
           )}
         </div>
 
-        {!isApproved && (
-          <p
-            className={`rounded-xl px-3 py-2 font-semibold ${
-              isRejected
-                ? 'bg-rose-50 text-rose-700'
-                : 'bg-[#faf6ee] text-[#8d7443]'
-            }`}
-          >
-            {isRejected
-              ? 'Perfil rechazado por administrador.'
-              : PENDING_BIO_DEFAULT}
+        {/* Bloque ABOUT suave */}
+        <div className="rounded-2xl border border-white bg-white/95 p-3.5 shadow-[0_6px_18px_rgba(22,21,19,0.05)]">
+          <p className="text-[10px] font-black uppercase tracking-wider text-[#161513]">
+            About
           </p>
-        )}
+          {!isApproved && (
+            <p
+              className={`mt-1.5 text-[11px] font-semibold ${
+                isRejected ? 'text-rose-700' : 'text-[#8d7443]'
+              }`}
+            >
+              {isRejected
+                ? 'Perfil rechazado por administrador.'
+                : PENDING_BIO_DEFAULT}
+            </p>
+          )}
+          <p className="mt-1 leading-relaxed text-[#4f493e]">
+            {cleanBio ||
+              `Disponible para entrenar juntos en ${profile.city_zone || 'CDMX'}.`}
+          </p>
+        </div>
 
-        <p className="leading-relaxed text-[#4f493e]">
-          {cleanBio ||
-            `Disponible para entrenar juntos en ${profile.city_zone || 'CDMX'}.`}
-        </p>
-
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-2 pt-0.5">
           {isMine ? (
-            <div className="flex items-center justify-center rounded-full border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 font-bold uppercase text-[#6f6758]">
+            <div className="flex items-center justify-center rounded-full border border-[#e5dac4] bg-white/80 px-3 py-2.5 font-bold uppercase text-[#6f6758]">
               Tu carta
             </div>
           ) : (
             <button
               type="button"
               onClick={() => onSparrow(profile)}
-              className="rounded-full bg-[#161513] px-3 py-2 font-bold uppercase text-[#f3d18a]"
+              className="rounded-full bg-[#161513] px-3 py-2.5 font-bold uppercase text-[#f3d18a] shadow-sm"
             >
               Entrenar juntos
             </button>
@@ -244,7 +269,7 @@ function CombatPosterCard({
           <button
             type="button"
             onClick={() => onShare(profile)}
-            className="rounded-full border border-[#d6c7aa] bg-white px-3 py-2 font-bold uppercase"
+            className="rounded-full border border-[#e2d4b7] bg-white px-3 py-2.5 font-bold uppercase shadow-sm"
           >
             {copiedId === profile.id ? 'Copiada' : 'Compartir'}
           </button>
@@ -256,7 +281,7 @@ function CombatPosterCard({
               <button
                 type="button"
                 onClick={() => onEdit(profile)}
-                className="rounded-full border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 font-bold"
+                className="rounded-full border border-[#e5dac4] bg-white/85 px-3 py-2 font-bold"
               >
                 Editar
               </button>
@@ -265,7 +290,7 @@ function CombatPosterCard({
               <button
                 type="button"
                 onClick={() => onDelete(profile)}
-                className="rounded-full border border-rose-700/25 bg-rose-50 px-3 py-2 font-bold text-rose-700"
+                className="rounded-full border border-rose-700/20 bg-rose-50/90 px-3 py-2 font-bold text-rose-700"
               >
                 Borrar
               </button>
