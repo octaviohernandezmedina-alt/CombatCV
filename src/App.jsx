@@ -30,18 +30,26 @@ const ACTIVITY_TYPES = [
   'Aviso de gym',
 ];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
+const DAYS_OF_WEEK = [
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+  'Domingo',
+];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
 const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
 
 const DEFAULT_UI_COPY = {
-  heroEyebrow: 'Unidos en combate',
-  heroTitle: 'Cartas de combate, tablero y sparring en CDMX.',
+  heroEyebrow: 'Red interclubes',
+  heroTitle: 'Open mats, entrenar juntos y cartas de combate en CDMX.',
   heroSubtitle:
-    'Cada correo registra y vincula una única carta en espera de validación del administrador. Revisa la comunidad, publica convocatorias y coordina encuentros.',
-  pendingBannerText:
-    'Tu perfil ha sido creado, ahora espera a que un administrador te valide.',
+    'Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.',
+  pendingBannerText: 'Tienes invitaciones pendientes para entrenar juntos.',
 };
 
 const BASE_TABS = [
@@ -51,16 +59,6 @@ const BASE_TABS = [
   { id: 'Encuentros', label: 'Encuentros' },
   { id: 'Mi carta', label: 'Mi carta' },
 ];
-
-function loadSavedCopy() {
-  try {
-    const raw = localStorage.getItem(COPY_STORAGE_KEY);
-    if (!raw) return DEFAULT_UI_COPY;
-    return { ...DEFAULT_UI_COPY, ...JSON.parse(raw) };
-  } catch {
-    return DEFAULT_UI_COPY;
-  }
-}
 
 function getProfileDisciplines(profile) {
   if (Array.isArray(profile?.disciplines) && profile.disciplines.length > 0) {
@@ -95,6 +93,16 @@ function getCardShareUrl(profileId) {
   const base = `${window.location.origin}${window.location.pathname}`;
   if (!profileId || profileId === 'preview') return base;
   return `${base}?card=${encodeURIComponent(profileId)}`;
+}
+
+function loadSavedCopy() {
+  try {
+    const raw = localStorage.getItem(COPY_STORAGE_KEY);
+    if (!raw) return DEFAULT_UI_COPY;
+    return { ...DEFAULT_UI_COPY, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_UI_COPY;
+  }
 }
 
 function AvatarBadge({ profile, size = 'md' }) {
@@ -418,6 +426,11 @@ export default function App() {
   const [requests, setRequests] = useState([]);
   const [inboxMode, setInboxMode] = useState('received');
   const [statusFilter, setStatusFilter] = useState('Todas');
+  const [acceptingRequestId, setAcceptingRequestId] = useState('');
+  const [agreedDay, setAgreedDay] = useState('Sábado');
+  const [agreedDate, setAgreedDate] = useState('');
+  const [agreedPlace, setAgreedPlace] = useState('');
+
   const [adminFilter, setAdminFilter] = useState('all');
   const [adminSearch, setAdminSearch] = useState('');
   const [adminNotice, setAdminNotice] = useState('');
@@ -563,7 +576,7 @@ export default function App() {
         .order('created_at', { ascending: false }),
       supabase
         .from('sparring_requests')
-        .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status')
+        .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status, agreed_day, agreed_date, agreed_place')
         .order('created_at', { ascending: false }),
       supabase
         .from('app_settings')
@@ -814,6 +827,7 @@ export default function App() {
 
   async function handleSignOut() {
     setEditingId('');
+    setAcceptingRequestId('');
     if (activeTab === 'Admin') setActiveTab('Inicio');
     await supabase.auth.signOut();
   }
@@ -1165,20 +1179,60 @@ export default function App() {
     await loadAll();
   }
 
-  async function handleUpdateRequestStatus(requestId, status) {
+  function openAcceptForm(req) {
+    setRequestError('');
+    setAcceptingRequestId(req.id);
+    setAgreedDay(req.agreed_day || 'Sábado');
+    setAgreedDate(req.agreed_date || '');
+    setAgreedPlace(req.agreed_place || req.zone_note || myProfile?.gym_name || '');
+  }
+
+  async function handleConfirmAccept(requestId) {
+    setRequestError('');
+    setRequestFeedback('');
+
+    if (!agreedDay.trim() || !agreedDate.trim() || !agreedPlace.trim()) {
+      setRequestError('Indica día, fecha y lugar para aceptar el entrenamiento.');
+      return;
+    }
+
+    setBusyActionId(requestId);
+    const { error } = await supabase
+      .from('sparring_requests')
+      .update({
+        status: 'Aceptada',
+        agreed_day: agreedDay.trim(),
+        agreed_date: agreedDate.trim(),
+        agreed_place: agreedPlace.trim(),
+      })
+      .eq('id', requestId);
+    setBusyActionId('');
+
+    if (error) {
+      setRequestError(`No se pudo aceptar: ${error.message}`);
+      return;
+    }
+
+    setAcceptingRequestId('');
+    setRequestFeedback('Invitación aceptada con día, fecha y lugar confirmados.');
+    await loadAll();
+  }
+
+  async function handleDeclineRequest(requestId) {
     setRequestError('');
     setRequestFeedback('');
     setBusyActionId(requestId);
     const { error } = await supabase
       .from('sparring_requests')
-      .update({ status })
+      .update({ status: 'Declinada' })
       .eq('id', requestId);
     setBusyActionId('');
     if (error) {
-      setRequestError(`No se pudo actualizar: ${error.message}`);
+      setRequestError(`No se pudo declinar: ${error.message}`);
       return;
     }
-    setRequestFeedback(`Invitación ${status.toLowerCase()}.`);
+    setAcceptingRequestId('');
+    setRequestFeedback('Invitación declinada.');
     await loadAll();
   }
 
@@ -1311,11 +1365,7 @@ export default function App() {
         {sessionUser && pendingReceivedCount > 0 && activeTab !== 'Encuentros' && (
           <div className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl border border-[#c6a769] bg-[#f7f2e7] px-4 py-2.5">
             <p className="text-xs font-bold text-[#161513]">
-              Tienes {pendingReceivedCount}{' '}
-              {pendingReceivedCount === 1
-                ? 'invitación pendiente'
-                : 'invitaciones pendientes'}{' '}
-              para entrenar juntos.
+              {uiCopy.pendingBannerText} ({pendingReceivedCount})
             </p>
             <button
               type="button"
@@ -1754,6 +1804,7 @@ export default function App() {
                 <ul className="mt-3 space-y-2.5">
                   {filteredRequests.map((req) => {
                     const status = req.status || 'Pendiente';
+                    const isAcceptingThis = acceptingRequestId === req.id;
                     return (
                       <li
                         key={req.id}
@@ -1777,28 +1828,93 @@ export default function App() {
                             “{req.message}”
                           </p>
                         )}
+
+                        {status === 'Aceptada' &&
+                          (req.agreed_day || req.agreed_date || req.agreed_place) && (
+                            <div className="mt-2.5 rounded-xl border border-[#d6c29a] bg-[#fbf8f1] px-3 py-2 text-xs text-[#161513]">
+                              <p className="font-black uppercase tracking-wider text-[#8d7443]">
+                                Encuentro confirmado
+                              </p>
+                              <p className="mt-0.5 font-semibold">
+                                {req.agreed_day} · {req.agreed_date} · {req.agreed_place}
+                              </p>
+                            </div>
+                          )}
+
                         {inboxMode === 'received' && status === 'Pendiente' && (
-                          <div className="mt-2.5 flex gap-2">
-                            <button
-                              type="button"
-                              disabled={busyActionId === req.id}
-                              onClick={() =>
-                                handleUpdateRequestStatus(req.id, 'Aceptada')
-                              }
-                              className="flex-1 rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
-                            >
-                              Aceptar
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyActionId === req.id}
-                              onClick={() =>
-                                handleUpdateRequestStatus(req.id, 'Declinada')
-                              }
-                              className="flex-1 rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3 py-1.5 text-xs font-semibold"
-                            >
-                              Declinar
-                            </button>
+                          <div className="mt-2.5 space-y-2.5">
+                            {!isAcceptingThis ? (
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  disabled={busyActionId === req.id}
+                                  onClick={() => openAcceptForm(req)}
+                                  className="flex-1 rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
+                                >
+                                  Aceptar
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyActionId === req.id}
+                                  onClick={() => handleDeclineRequest(req.id)}
+                                  className="flex-1 rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3 py-1.5 text-xs font-semibold"
+                                >
+                                  Declinar
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="space-y-2 rounded-xl border border-[#d6c29a] bg-[#fbf8f1] p-3">
+                                <p className="text-xs font-black uppercase text-[#8d7443]">
+                                  Aclara día, fecha y lugar
+                                </p>
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                  <select
+                                    value={agreedDay}
+                                    onChange={(e) => setAgreedDay(e.target.value)}
+                                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-semibold"
+                                  >
+                                    {DAYS_OF_WEEK.map((d) => (
+                                      <option key={d} value={d}>
+                                        {d}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    type="date"
+                                    value={agreedDate}
+                                    onChange={(e) => setAgreedDate(e.target.value)}
+                                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-semibold"
+                                  />
+                                </div>
+                                <input
+                                  type="text"
+                                  value={agreedPlace}
+                                  onChange={(e) => setAgreedPlace(e.target.value)}
+                                  placeholder="Lugar o gimnasio (ej. Libra por Libra, Polanco)"
+                                  className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs"
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={busyActionId === req.id}
+                                    onClick={() => handleConfirmAccept(req.id)}
+                                    className="flex-1 rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
+                                  >
+                                    {busyActionId === req.id
+                                      ? 'Guardando...'
+                                      : 'Confirmar y aceptar'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busyActionId === req.id}
+                                    onClick={() => setAcceptingRequestId('')}
+                                    className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-semibold"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </li>
