@@ -627,25 +627,60 @@ export default function App() {
     };
   }, [profiles, posts, requests]);
 
-  function handleSaveUiCopy(e) {
+  async function handleSaveUiCopy(e) {
     e.preventDefault();
+    setCopySavedNotice('Guardando...');
+
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert(
+        {
+          key: 'ui_copy',
+          value: uiCopy,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' }
+      );
+
+    if (error) {
+      setCopySavedNotice(`Error al guardar: ${error.message}`);
+      return;
+    }
+
     try {
       localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
-      setCopySavedNotice('Textos guardados.');
-      setTimeout(() => setCopySavedNotice(''), 2500);
     } catch {
-      setCopySavedNotice('No se pudieron guardar los textos.');
+      // ignore
     }
+
+    setCopySavedNotice('Guardado para todos los socios.');
+    setTimeout(() => setCopySavedNotice(''), 2500);
   }
 
-  function handleResetUiCopy() {
+  async function handleResetUiCopy() {
     setUiCopy(DEFAULT_UI_COPY);
+    setCopySavedNotice('Restaurando...');
+
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert(
+        {
+          key: 'ui_copy',
+          value: DEFAULT_UI_COPY,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' }
+      );
+
     try {
       localStorage.removeItem(COPY_STORAGE_KEY);
     } catch {
       // ignore
     }
-    setCopySavedNotice('Textos restaurados.');
+
+    setCopySavedNotice(
+      error ? `Error al restaurar: ${error.message}` : 'Textos restaurados.'
+    );
     setTimeout(() => setCopySavedNotice(''), 2500);
   }
 
@@ -653,7 +688,7 @@ export default function App() {
     setLoadingProfiles(true);
     setProfilesError('');
 
-    const [pRes, postRes, reqRes] = await Promise.all([
+    const [pRes, postRes, reqRes, settingsRes] = await Promise.all([
       supabase
         .from('profiles')
         .select('id, user_id, full_name, nickname, fight_record, role, skill_level, primary_discipline, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
@@ -666,7 +701,22 @@ export default function App() {
         .from('sparring_requests')
         .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status')
         .order('created_at', { ascending: false }),
+      supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'ui_copy')
+        .maybeSingle(),
     ]);
+
+    if (!settingsRes.error && settingsRes.data?.value) {
+      const mergedCopy = { ...DEFAULT_UI_COPY, ...settingsRes.data.value };
+      setUiCopy(mergedCopy);
+      try {
+        localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(mergedCopy));
+      } catch {
+        // ignore
+      }
+    }
 
     if (pRes.error) {
       setProfilesError(pRes.error.message);
@@ -986,7 +1036,7 @@ export default function App() {
         return;
       }
       if (selectedProfile?.id === profileId) closeModal();
-      if (editingId === profileId) resetProfileForm();
+      if (editingId === profile.id) resetProfileForm();
       setAdminNotice('Cuenta rechazada y eliminada.');
       await loadAll();
       return;
