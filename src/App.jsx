@@ -587,6 +587,13 @@ export default function App() {
     );
   }, [requests, sessionUser, myProfile]);
 
+  const pendingReceivedCount = useMemo(
+    () =>
+      receivedRequests.filter((r) => (r.status || 'Pendiente') === 'Pendiente')
+        .length,
+    [receivedRequests]
+  );
+
   const sentRequests = useMemo(() => {
     if (!sessionUser) return [];
     return requests.filter((r) => r.requester_user_id === sessionUser.id);
@@ -1077,6 +1084,16 @@ export default function App() {
     approval_status: isAdmin ? 'approved' : myProfile?.approval_status || 'pending',
   };
 
+  function getTabBadge(tabId) {
+    if (tabId === 'Encuentros' && pendingReceivedCount > 0) {
+      return pendingReceivedCount;
+    }
+    if (tabId === 'Admin' && pendingCount > 0) {
+      return pendingCount;
+    }
+    return 0;
+  }
+
   return (
     <div className="min-h-screen bg-[#f4efe4] pb-28 text-[#161513] md:pb-12">
       <header className="sticky top-0 z-30 border-b border-[#e0d4bc] bg-[#fbf8f1]/95 pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -1100,20 +1117,28 @@ export default function App() {
           </button>
 
           <nav className="hidden items-center gap-1 md:flex">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`rounded-full px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider transition ${
-                  activeTab === tab.id
-                    ? 'bg-[#161513] text-[#f7f2e7]'
-                    : 'text-[#6f6758] hover:bg-[#ebe2d0] hover:text-[#161513]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            {tabs.map((tab) => {
+              const badge = getTabBadge(tab.id);
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider transition ${
+                    activeTab === tab.id
+                      ? 'bg-[#161513] text-[#f7f2e7]'
+                      : 'text-[#6f6758] hover:bg-[#ebe2d0] hover:text-[#161513]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {badge > 0 && (
+                    <span className="rounded-full bg-[#c6a769] px-1.5 py-0.5 text-[10px] font-black text-[#161513]">
+                      {badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
 
           <span className="shrink-0 rounded-full border border-[#d6c7aa] bg-[#f7f2e7] px-2.5 py-1 text-[11px] font-bold">
@@ -1123,6 +1148,28 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pt-4">
+        {sessionUser && pendingReceivedCount > 0 && activeTab !== 'Encuentros' && (
+          <div className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl border border-[#c6a769] bg-[#f7f2e7] px-4 py-2.5">
+            <p className="text-xs font-bold text-[#161513]">
+              Tienes {pendingReceivedCount}{' '}
+              {pendingReceivedCount === 1
+                ? 'invitación pendiente'
+                : 'invitaciones pendientes'}{' '}
+              para entrenar juntos.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setInboxMode('received');
+                setActiveTab('Encuentros');
+              }}
+              className="shrink-0 rounded-full bg-[#161513] px-3 py-1 text-[11px] font-extrabold uppercase text-[#f3d18a]"
+            >
+              Ver
+            </button>
+          </div>
+        )}
+
         {activeTab === 'Inicio' && (
           <section className="rounded-3xl border border-[#e0d4bc] bg-[#fbf8f1] p-5 sm:p-7">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#8d7443]">
@@ -1494,13 +1541,18 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setInboxMode('received')}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase ${
                       inboxMode === 'received'
                         ? 'bg-[#161513] text-[#f7f2e7]'
                         : 'bg-white text-[#6f6758]'
                     }`}
                   >
-                    Recibidas ({receivedRequests.length})
+                    <span>Recibidas ({receivedRequests.length})</span>
+                    {pendingReceivedCount > 0 && (
+                      <span className="rounded-full bg-[#c6a769] px-1.5 py-0.5 text-[10px] font-black text-[#161513]">
+                        {pendingReceivedCount}
+                      </span>
+                    )}
                   </button>
                   <button
                     type="button"
@@ -1669,11 +1721,17 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-bold">{sessionUser.email}</p>
-                    <p className="text-xs text-[#6f6758]">
+                    <p
+                      className={`text-xs font-semibold ${
+                        isAdmin || myProfile?.approval_status === 'approved'
+                          ? 'text-emerald-700'
+                          : 'text-[#8d7443]'
+                      }`}
+                    >
                       {isAdmin
                         ? 'Administrador General activo.'
                         : myProfile?.approval_status === 'approved'
-                        ? 'Perfil aprobado. Solo puedes editar tu carta.'
+                        ? 'Perfil aprobado y visible en Comunidad.'
                         : PENDING_BIO_DEFAULT}
                     </p>
                   </div>
@@ -1984,20 +2042,28 @@ export default function App() {
       )}
 
       <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e0d4bc] bg-[#fbf8f1]/95 px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`min-w-0 flex-1 truncate rounded-xl px-1.5 py-2 text-[10px] font-extrabold ${
-              activeTab === tab.id
-                ? 'bg-[#161513] text-[#f7f2e7]'
-                : 'text-[#6f6758]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {tabs.map((tab) => {
+          const badge = getTabBadge(tab.id);
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative min-w-0 flex-1 truncate rounded-xl px-1.5 py-2 text-[10px] font-extrabold ${
+                activeTab === tab.id
+                  ? 'bg-[#161513] text-[#f7f2e7]'
+                  : 'text-[#6f6758]'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {badge > 0 && (
+                <span className="ml-1 inline-block rounded-full bg-[#c6a769] px-1 text-[9px] font-black text-[#161513]">
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </nav>
     </div>
   );
