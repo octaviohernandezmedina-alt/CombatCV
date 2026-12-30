@@ -32,6 +32,7 @@ const ACTIVITY_TYPES = [
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
+const DEFAULT_RECORD = '0 - 0 - 0';
 
 const BASE_TABS = [
   { id: 'Inicio', label: 'Inicio' },
@@ -115,6 +116,7 @@ function CombatPosterCard({
   const isRejected = profile.approval_status === 'rejected';
   const cleanBio =
     profile.bio && profile.bio !== PENDING_BIO_DEFAULT ? profile.bio : '';
+  const recordText = (profile.fight_record || DEFAULT_RECORD).trim();
 
   return (
     <article className="mx-auto w-full max-w-md rounded-3xl border border-[#dfd2b8] bg-[#f7f2e7] p-4 text-[#161513] shadow-xl">
@@ -162,26 +164,34 @@ function CombatPosterCard({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 rounded-2xl bg-[#161513] py-3 text-center text-[#f7f2e7]">
-        <div className="border-r border-white/15 px-2">
-          <p className="text-lg font-black text-[#f3d18a]">{requestsCount}</p>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+      <div className="mt-3 grid grid-cols-4 rounded-2xl bg-[#161513] py-3 text-center text-[#f7f2e7]">
+        <div className="border-r border-white/15 px-1.5">
+          <p className="truncate text-xs font-black text-[#f3d18a]">
+            {recordText}
+          </p>
+          <p className="text-[9px] font-bold uppercase tracking-wider text-white/75">
+            Récord
+          </p>
+        </div>
+        <div className="border-r border-white/15 px-1.5">
+          <p className="text-sm font-black text-[#f3d18a]">{requestsCount}</p>
+          <p className="text-[9px] font-bold uppercase tracking-wider text-white/75">
             Entrenos
           </p>
         </div>
-        <div className="border-r border-white/15 px-2">
-          <p className="truncate text-sm font-black text-[#f3d18a]">
+        <div className="border-r border-white/15 px-1.5">
+          <p className="truncate text-xs font-black text-[#f3d18a]">
             {profile.weight_class || '—'}
           </p>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+          <p className="text-[9px] font-bold uppercase tracking-wider text-white/75">
             Peso
           </p>
         </div>
-        <div className="px-2">
-          <p className="truncate text-sm font-black text-[#f3d18a]">
+        <div className="px-1.5">
+          <p className="truncate text-xs font-black text-[#f3d18a]">
             {profile.city_zone || 'CDMX'}
           </p>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+          <p className="text-[9px] font-bold uppercase tracking-wider text-white/75">
             Base
           </p>
         </div>
@@ -293,6 +303,7 @@ function CommunityRowCard({
 }) {
   const isFeatured = profile.skill_level === 'Profesional';
   const medal = getMedalLabel(profile.skill_level);
+  const recordText = (profile.fight_record || DEFAULT_RECORD).trim();
 
   return (
     <button
@@ -323,7 +334,7 @@ function CommunityRowCard({
               isFeatured ? 'text-white/75' : 'text-[#6f6758]'
             }`}
           >
-            {profile.primary_discipline}
+            {profile.primary_discipline} · {recordText}
             {profile.weight_class ? ` · ${profile.weight_class}` : ''} ·{' '}
             {profile.gym_name || profile.city_zone || 'CDMX'}
           </p>
@@ -386,6 +397,7 @@ export default function App() {
   const [editingId, setEditingId] = useState('');
   const [fullName, setFullName] = useState('');
   const [nickname, setNickname] = useState('');
+  const [fightRecord, setFightRecord] = useState(DEFAULT_RECORD);
   const [role, setRole] = useState(ROLES[0]);
   const [skillLevel, setSkillLevel] = useState(SKILL_LEVELS[0]);
   const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
@@ -444,7 +456,7 @@ export default function App() {
     const [pRes, postRes, reqRes] = await Promise.all([
       supabase
         .from('profiles')
-        .select('id, user_id, full_name, nickname, role, skill_level, primary_discipline, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
+        .select('id, user_id, full_name, nickname, fight_record, role, skill_level, primary_discipline, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
         .order('created_at', { ascending: false }),
       supabase
         .from('activity_posts')
@@ -563,7 +575,7 @@ export default function App() {
       const okDisc =
         selectedDiscipline === 'Todas' || p.primary_discipline === selectedDiscipline;
       const okRole = selectedRole === 'Todos' || (p.role || 'Atleta') === selectedRole;
-      const text = `${p.full_name || ''} ${p.nickname || ''} ${p.gym_name || ''} ${p.city_zone || ''} ${p.bio || ''}`.toLowerCase();
+      const text = `${p.full_name || ''} ${p.nickname || ''} ${p.fight_record || ''} ${p.gym_name || ''} ${p.city_zone || ''} ${p.bio || ''}`.toLowerCase();
       return okDisc && okRole && (!q || text.includes(q));
     });
   }, [visibleCommunityProfiles, searchQuery, selectedDiscipline, selectedRole]);
@@ -616,6 +628,7 @@ export default function App() {
           {
             user_id: data.user.id,
             full_name: authEmail.trim().split('@')[0],
+            fight_record: DEFAULT_RECORD,
             role: 'Atleta',
             skill_level: 'Principiante',
             primary_discipline: DISCIPLINES[0],
@@ -658,6 +671,7 @@ export default function App() {
     setEditingId('');
     setFullName('');
     setNickname('');
+    setFightRecord(DEFAULT_RECORD);
     setRole(ROLES[0]);
     setSkillLevel(SKILL_LEVELS[0]);
     setPrimaryDiscipline(DISCIPLINES[0]);
@@ -677,6 +691,7 @@ export default function App() {
     setEditingId(profile.id);
     setFullName(profile.full_name || '');
     setNickname(profile.nickname || '');
+    setFightRecord(profile.fight_record || DEFAULT_RECORD);
     setRole(profile.role || ROLES[0]);
     setSkillLevel(profile.skill_level || SKILL_LEVELS[0]);
     setPrimaryDiscipline(profile.primary_discipline || DISCIPLINES[0]);
@@ -811,6 +826,7 @@ export default function App() {
     const payload = {
       full_name: fullName.trim(),
       nickname: nickname.trim(),
+      fight_record: (fightRecord || DEFAULT_RECORD).trim() || DEFAULT_RECORD,
       role,
       skill_level: skillLevel,
       primary_discipline: primaryDiscipline,
@@ -1047,6 +1063,7 @@ export default function App() {
     id: editingId || 'preview',
     full_name: fullName.trim() || 'Tu nombre',
     nickname: nickname.trim(),
+    fight_record: (fightRecord || DEFAULT_RECORD).trim() || DEFAULT_RECORD,
     role,
     skill_level: skillLevel,
     primary_discipline: primaryDiscipline,
@@ -1689,7 +1706,7 @@ export default function App() {
                     {editingId ? 'Editar carta' : 'Completar mi carta'}
                   </h2>
                   <form onSubmit={handleSaveProfile} className="mt-3 space-y-2.5">
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="grid gap-2.5 sm:grid-cols-3">
                       <input
                         type="text"
                         value={fullName}
@@ -1702,6 +1719,13 @@ export default function App() {
                         value={nickname}
                         onChange={(e) => setNickname(e.target.value)}
                         placeholder="Apodo (opcional)"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="text"
+                        value={fightRecord}
+                        onChange={(e) => setFightRecord(e.target.value)}
+                        placeholder="Récord (0 - 0 - 0)"
                         className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                       />
                     </div>
@@ -1877,7 +1901,7 @@ export default function App() {
                       </span>
                     </div>
                     <p className="text-xs text-[#6f6758]">
-                      {p.role} · {p.primary_discipline}
+                      {p.role} · {p.primary_discipline} · {p.fight_record || DEFAULT_RECORD}
                     </p>
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       {!isApproved && (
