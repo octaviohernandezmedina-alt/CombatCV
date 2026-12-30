@@ -67,6 +67,11 @@ const SKILL_LEVELS = ['Principiante', 'Intermedio', 'Avanzado', 'Competidor', 'P
 const ACTIVITY_TYPES = ['Open Mat', 'Entrenar juntos', 'Interclub', 'Seminario', 'Aviso de gym'];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
 const CARD_MODES = ['Competidor', 'Compañero de entreno', 'Coach / Esquina'];
+const AVAILABILITY_OPTIONS = [
+  { id: 'open', label: 'Libre 24–72 h', dot: 'bg-emerald-600' },
+  { id: 'weekend', label: 'Solo fin de semana', dot: 'bg-amber-500' },
+  { id: 'camp', label: 'Campamento / cerrado', dot: 'bg-rose-600' },
+];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
@@ -74,6 +79,7 @@ const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
 const THEME_STORAGE_KEY = 'combatcv_ui_theme_v1';
 const COOKIE_STORAGE_KEY = 'combatcv_cookie_prefs_v1';
 const CARD_MODES_STORAGE_KEY = 'combatcv_card_modes_v1';
+const AVAILABILITY_STORAGE_KEY = 'combatcv_availability_v1';
 const POST_DRAFT_STORAGE_KEY = 'combatcv_post_draft_v1';
 const PROFILE_DRAFT_STORAGE_KEY = 'combatcv_profile_draft_v1';
 
@@ -153,6 +159,15 @@ function loadCardModes() {
   }
 }
 
+function loadAvailabilityMap() {
+  try {
+    const raw = localStorage.getItem(AVAILABILITY_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 function loadPostDraft() {
   try {
     const raw = localStorage.getItem(POST_DRAFT_STORAGE_KEY);
@@ -201,6 +216,10 @@ function getMedalLabel(level) {
     Rainbow: 'Profesional',
   };
   return map[level] || 'Principiante';
+}
+
+function getAvailabilityMeta(id) {
+  return AVAILABILITY_OPTIONS.find((opt) => opt.id === id) || AVAILABILITY_OPTIONS[0];
 }
 
 function getCardShareUrl(profileId) {
@@ -379,7 +398,9 @@ function CombatPosterCard({
   canManage = false,
   isMine = false,
   cardMode = 'Competidor',
+  availabilityId = 'open',
   onChangeMode,
+  onChangeAvailability,
   onSparrow,
   onShare,
   onEdit,
@@ -391,12 +412,17 @@ function CombatPosterCard({
   const codeTag = `${isClubProfile(profile) ? 'CLUB' : 'COMBAT'}-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
   const profileDisciplines = getProfileDisciplines(profile);
   const locationLabel = profile.borough || profile.city_zone || 'CDMX';
+  const availMeta = getAvailabilityMeta(availabilityId);
 
   return (
     <article className="mx-auto w-full max-w-md rounded-3xl border border-[#dfd2b8] bg-[#f7f2e7] p-4 text-[#161513] shadow-xl">
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-full bg-[#161513] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#f7f2e7]">{levelLabel}</span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#d6c7aa] bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#161513]">
+            <span className={`h-1.5 w-1.5 rounded-full ${availMeta.dot}`} />
+            {availMeta.label}
+          </span>
           {!isClubProfile(profile) && (
             <span className="rounded-full border border-[#c6a769] bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-[#8d7443]">{cardMode}</span>
           )}
@@ -416,6 +442,24 @@ function CombatPosterCard({
               }`}
             >
               {m === 'Compañero de entreno' ? 'Entreno' : m === 'Coach / Esquina' ? 'Coach' : 'Competidor'}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {isMine && onChangeAvailability && (
+        <div className="mt-2 flex flex-wrap gap-1 rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-1">
+          {AVAILABILITY_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChangeAvailability(profile.id, opt.id)}
+              className={`inline-flex flex-1 items-center justify-center gap-1 rounded-xl px-2 py-1 text-[10px] font-extrabold ${
+                availabilityId === opt.id ? 'bg-[#161513] text-[#f3d18a]' : 'text-[#6f6758]'
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${opt.dot}`} />
+              {opt.label}
             </button>
           ))}
         </div>
@@ -472,10 +516,11 @@ function CombatPosterCard({
   );
 }
 
-function CommunityRowCard({ profile, requestsCount = 0, postsCount = 0, isMine = false, onOpen }) {
+function CommunityRowCard({ profile, requestsCount = 0, postsCount = 0, availabilityId = 'open', isMine = false, onOpen }) {
   const locationLabel = profile.borough || profile.city_zone || 'CDMX';
   const profileDisciplines = getProfileDisciplines(profile);
   const clubBadge = isClubProfile(profile);
+  const availMeta = getAvailabilityMeta(availabilityId);
   return (
     <button
       type="button"
@@ -489,6 +534,10 @@ function CommunityRowCard({ profile, requestsCount = 0, postsCount = 0, isMine =
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-sm font-black">{profile.full_name}</p>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6c7aa] bg-white px-2 py-0.5 text-[9px] font-bold text-[#161513]">
+              <span className={`h-1.5 w-1.5 rounded-full ${availMeta.dot}`} />
+              {availMeta.label}
+            </span>
             {clubBadge && <span className="rounded-full border border-[#c6a769] bg-white px-2 py-0.5 text-[9px] font-extrabold uppercase text-[#8d7443]">Club</span>}
             {isMine && <span className="rounded-full bg-[#161513] px-2 py-0.5 text-[9px] font-bold uppercase text-[#f3d18a]">Tú</span>}
           </div>
@@ -520,6 +569,8 @@ export default function App() {
   const [uiTheme, setUiTheme] = useState(loadSavedTheme);
   const [themeSavedNotice, setThemeSavedNotice] = useState('');
   const [cardModes, setCardModes] = useState(loadCardModes);
+  const [availabilityMap, setAvailabilityMap] = useState(loadAvailabilityMap);
+  const [showRanking, setShowRanking] = useState(false);
 
   const [legalModal, setLegalModal] = useState('');
   const [cookiePrefs, setCookiePrefs] = useState(loadCookiePrefs);
@@ -710,6 +761,14 @@ export default function App() {
     } catch {}
   }
 
+  function handleChangeAvailability(profileId, availId) {
+    const next = { ...availabilityMap, [profileId]: availId };
+    setAvailabilityMap(next);
+    try {
+      localStorage.setItem(AVAILABILITY_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+  }
+
   const availableTargets = useMemo(
     () => profiles.filter((p) => p.approval_status === 'approved' && !isOwnProfile(p)),
     [profiles, sessionUser, myProfile, myEmail]
@@ -767,6 +826,18 @@ export default function App() {
     for (const p of posts) if (p.profile_id) map[p.profile_id] = (map[p.profile_id] || 0) + 1;
     return map;
   }, [posts]);
+
+  const consistencyRanking = useMemo(() => {
+    return [...visibleProfiles]
+      .map((p) => ({
+        profile: p,
+        posts: postsCountByProfile[p.id] || 0,
+        requests: requestsCountByProfile[p.id] || 0,
+        score: (postsCountByProfile[p.id] || 0) * 2 + (requestsCountByProfile[p.id] || 0),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+  }, [visibleProfiles, postsCountByProfile, requestsCountByProfile]);
 
   const receivedRequests = useMemo(
     () => (!sessionUser ? [] : isAdmin && !myProfile ? requests : requests.filter((r) => myProfile && r.target_profile_id === myProfile.id)),
@@ -1269,12 +1340,19 @@ export default function App() {
                     <button
                       key={val}
                       type="button"
-                      onClick={() => setSelectedRole(val)}
-                      className={`rounded-full px-3 py-1 font-bold ${selectedRole === val ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#d6c7aa] bg-white text-[#161513]'}`}
+                      onClick={() => { setShowRanking(false); setSelectedRole(val); }}
+                      className={`rounded-full px-3 py-1 font-bold ${!showRanking && selectedRole === val ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#d6c7aa] bg-white text-[#161513]'}`}
                     >
                       {label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => setShowRanking((v) => !v)}
+                    className={`rounded-full px-3 py-1 font-bold ${showRanking ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#c6a769] bg-white text-[#8d7443]'}`}
+                  >
+                    Constancia
+                  </button>
                 </div>
                 <button
                   type="button"
@@ -1291,6 +1369,21 @@ export default function App() {
             )}
             {activeTab === 'Mapa' ? (
               <CdmxLeafletMap isActive={activeTab === 'Mapa'} profiles={filteredProfiles} selectedBorough={selectedBorough} onSelectProfile={setSelectedProfile} />
+            ) : showRanking ? (
+              <div style={{ backgroundColor: uiTheme.surfaceColor }} className="space-y-2 rounded-2xl border border-[#e0d4bc] p-4">
+                <p className="text-xs font-black uppercase tracking-wider text-[#8d7443]">Top constancia y participación (sin premios al daño)</p>
+                {consistencyRanking.map((row, idx) => (
+                  <button
+                    key={row.profile.id}
+                    type="button"
+                    onClick={() => setSelectedProfile(row.profile)}
+                    className="flex w-full items-center justify-between rounded-xl border border-[#e0d4bc] bg-white px-3.5 py-2.5 text-left text-xs text-[#161513]"
+                  >
+                    <span className="truncate font-black">#{idx + 1} · {row.profile.full_name}</span>
+                    <span className="shrink-0 font-bold text-[#8d7443]">{row.posts} conv. · {row.requests} entr.</span>
+                  </button>
+                ))}
+              </div>
             ) : filteredProfiles.length === 0 ? (
               <div style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-2xl border border-[#e0d4bc] p-5 text-center">
                 <p className="text-sm font-bold">No hay cartas con estos filtros.</p>
@@ -1305,7 +1398,15 @@ export default function App() {
             ) : (
               <div className="space-y-2.5">
                 {filteredProfiles.map((p) => (
-                  <CommunityRowCard key={p.id} profile={p} requestsCount={requestsCountByProfile[p.id] || 0} postsCount={postsCountByProfile[p.id] || 0} isMine={isOwnProfile(p)} onOpen={setSelectedProfile} />
+                  <CommunityRowCard
+                    key={p.id}
+                    profile={p}
+                    requestsCount={requestsCountByProfile[p.id] || 0}
+                    postsCount={postsCountByProfile[p.id] || 0}
+                    availabilityId={availabilityMap[p.id] || 'open'}
+                    isMine={isOwnProfile(p)}
+                    onOpen={setSelectedProfile}
+                  />
                 ))}
               </div>
             )}
@@ -1436,7 +1537,9 @@ export default function App() {
                   canManage
                   isMine
                   cardMode={cardModes[myProfile.id] || 'Competidor'}
+                  availabilityId={availabilityMap[myProfile.id] || 'open'}
                   onChangeMode={handleChangeCardMode}
+                  onChangeAvailability={handleChangeAvailability}
                   onSparrow={() => setActiveTab('Encuentros')}
                   onShare={async (p) => {
                     await navigator.clipboard?.writeText(getCardShareUrl(p.id));
@@ -1812,7 +1915,9 @@ export default function App() {
                 canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
                 isMine={isOwnProfile(selectedProfile)}
                 cardMode={cardModes[selectedProfile.id] || 'Competidor'}
+                availabilityId={availabilityMap[selectedProfile.id] || 'open'}
                 onChangeMode={handleChangeCardMode}
+                onChangeAvailability={handleChangeAvailability}
                 onSparrow={(p) => { closeProfileModal(); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
                 onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
                 onEdit={handleStartEdit}
