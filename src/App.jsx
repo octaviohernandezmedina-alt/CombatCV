@@ -615,6 +615,7 @@ export default function App() {
   const [selectedTags, setSelectedTags] = useState([]);
   const [skillLevel, setSkillLevel] = useState(SKILL_LEVELS[0]);
   const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
+  const [selectedDisciplines, setSelectedDisciplines] = useState([DISCIPLINES[0]]);
   const [fightRecord, setFightRecord] = useState(DEFAULT_RECORD);
   const [weightClass, setWeightClass] = useState('');
   const [gymName, setGymName] = useState('');
@@ -663,7 +664,13 @@ export default function App() {
       setSelectedTags(Array.isArray(profileDraft.selectedTags) ? profileDraft.selectedTags : []);
       setRegisterAccountType(profileDraft.registerAccountType || 'user');
       setSkillLevel(profileDraft.skillLevel || SKILL_LEVELS[0]);
-      setPrimaryDiscipline(profileDraft.primaryDiscipline || DISCIPLINES[0]);
+      const draftPrimary = profileDraft.primaryDiscipline || DISCIPLINES[0];
+      setPrimaryDiscipline(draftPrimary);
+      setSelectedDisciplines(
+        Array.isArray(profileDraft.selectedDisciplines) && profileDraft.selectedDisciplines.length > 0
+          ? profileDraft.selectedDisciplines
+          : [draftPrimary]
+      );
       setFightRecord(profileDraft.fightRecord || DEFAULT_RECORD);
       setWeightClass(profileDraft.weightClass || '');
       setGymName(profileDraft.gymName || '');
@@ -688,16 +695,29 @@ export default function App() {
   useEffect(() => {
     try {
       if (editingId) return;
-      if (!fullName && !bio && !gymName && !weightClass && selectedTags.length === 0) {
+      if (!fullName && !bio && !gymName && !weightClass && selectedTags.length === 0 && selectedDisciplines.length <= 1) {
         localStorage.removeItem(PROFILE_DRAFT_STORAGE_KEY);
       } else {
         localStorage.setItem(
           PROFILE_DRAFT_STORAGE_KEY,
-          JSON.stringify({ fullName, role, selectedTags, registerAccountType, skillLevel, primaryDiscipline, fightRecord, weightClass, gymName, borough, bio })
+          JSON.stringify({
+            fullName,
+            role,
+            selectedTags,
+            registerAccountType,
+            skillLevel,
+            primaryDiscipline,
+            selectedDisciplines,
+            fightRecord,
+            weightClass,
+            gymName,
+            borough,
+            bio,
+          })
         );
       }
     } catch {}
-  }, [editingId, fullName, role, selectedTags, registerAccountType, skillLevel, primaryDiscipline, fightRecord, weightClass, gymName, borough, bio]);
+  }, [editingId, fullName, role, selectedTags, registerAccountType, skillLevel, primaryDiscipline, selectedDisciplines, fightRecord, weightClass, gymName, borough, bio]);
 
   useEffect(() => {
     const forcePaint = () => {
@@ -747,6 +767,16 @@ export default function App() {
 
   function toggleProfileTag(tag) {
     setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
+  }
+
+  function toggleDiscipline(disc) {
+    setSelectedDisciplines((prev) => {
+      const exists = prev.includes(disc);
+      const next = exists ? prev.filter((d) => d !== disc) : [...prev, disc];
+      const finalList = next.length > 0 ? next : [disc];
+      setPrimaryDiscipline(finalList[0]);
+      return finalList;
+    });
   }
 
   function handleBlockProfile(profile) {
@@ -999,7 +1029,10 @@ export default function App() {
     setSelectedTags(Array.isArray(profileTagsMap[profile.id]) ? profileTagsMap[profile.id] : []);
     setRegisterAccountType(nextRole === 'Gimnasio / Dojo' ? 'club' : 'user');
     setSkillLevel(getMedalLabel(profile.skill_level));
-    setPrimaryDiscipline(profile.primary_discipline || DISCIPLINES[0]);
+    const discs = getProfileDisciplines(profile);
+    const primary = profile.primary_discipline || discs[0] || DISCIPLINES[0];
+    setPrimaryDiscipline(primary);
+    setSelectedDisciplines(discs.length > 0 ? discs : [primary]);
     setFightRecord(profile.fight_record || DEFAULT_RECORD);
     setWeightClass(profile.weight_class || '');
     setGymName(profile.gym_name || '');
@@ -1025,12 +1058,13 @@ export default function App() {
     const cleanBorough = BOROUGH_COORDS[borough] ? borough : 'Cuauhtémoc';
     const coords = BOROUGH_COORDS[cleanBorough];
     const resolvedRole = registerAccountType === 'club' ? 'Gimnasio / Dojo' : role;
+    const cleanDisciplines = selectedDisciplines.length > 0 ? selectedDisciplines : [primaryDiscipline];
     const payload = {
       full_name: fullName.trim(),
       role: resolvedRole,
       skill_level: skillLevel,
-      primary_discipline: primaryDiscipline,
-      disciplines: [primaryDiscipline],
+      primary_discipline: cleanDisciplines[0],
+      disciplines: cleanDisciplines,
       fight_record: fightRecord.trim() || DEFAULT_RECORD,
       weight_class: weightClass.trim(),
       gym_name: (gymName.trim() || (resolvedRole === 'Gimnasio / Dojo' ? fullName.trim() : '')),
@@ -1056,6 +1090,8 @@ export default function App() {
     }
     setEditingId('');
     setSelectedTags([]);
+    setSelectedDisciplines([DISCIPLINES[0]]);
+    setPrimaryDiscipline(DISCIPLINES[0]);
     setPhotoFile(null);
     try { localStorage.removeItem(PROFILE_DRAFT_STORAGE_KEY); } catch {}
     await loadAll();
@@ -1729,7 +1765,37 @@ export default function App() {
                     {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
                   <select value={skillLevel} onChange={(e) => setSkillLevel(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{SKILL_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select>
-                  <select value={primaryDiscipline} onChange={(e) => setPrimaryDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+                  <select
+                    value={primaryDiscipline}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setPrimaryDiscipline(next);
+                      setSelectedDisciplines((prev) => (prev.includes(next) ? prev : [next, ...prev]));
+                    }}
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]"
+                  >
+                    {DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+                <div className="rounded-xl border border-[#e0d4bc] bg-white p-3 text-[#161513]">
+                  <p className="text-[11px] font-extrabold uppercase text-[#8d7443]">Disciplinas / deportes (puedes elegir varios)</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {DISCIPLINES.map((disc) => {
+                      const active = selectedDisciplines.includes(disc);
+                      return (
+                        <button
+                          key={disc}
+                          type="button"
+                          onClick={() => toggleDiscipline(disc)}
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${
+                            active ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#d6c7aa] bg-[#fbf8f1] text-[#161513]'
+                          }`}
+                        >
+                          {active ? '✓ ' : '+ '}{disc}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 {registerAccountType !== 'club' && (
                   <div className="rounded-xl border border-[#e0d4bc] bg-white p-3 text-[#161513]">
