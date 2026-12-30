@@ -178,6 +178,47 @@ function getCardShareUrl(profileId) {
   return `${base}?card=${encodeURIComponent(profileId)}`;
 }
 
+function BrandSplashScreen({ brandName, brandSubtitle, theme, onSkip }) {
+  return (
+    <div
+      style={{ backgroundColor: theme.bgColor, color: theme.inkColor }}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6"
+    >
+      <div
+        style={{ backgroundColor: `${theme.accentColor}28` }}
+        className="pointer-events-none absolute h-72 w-72 rounded-full blur-3xl"
+      />
+      <div className="relative flex flex-col items-center text-center">
+        <div className="animate-pulse rounded-3xl border-2 border-[#c6a769] bg-[#161513] p-1.5 shadow-2xl">
+          <img
+            src="/logo.jpeg"
+            alt={brandName}
+            className="h-24 w-24 rounded-2xl object-cover"
+          />
+        </div>
+        <h2 className="mt-4 text-2xl font-black uppercase tracking-[0.18em]">
+          {brandName}
+        </h2>
+        <p style={{ color: theme.accentColor }} className="mt-1 text-[11px] font-extrabold uppercase tracking-[0.22em]">
+          {brandSubtitle}
+        </p>
+        <div className="mt-5 h-1 w-36 overflow-hidden rounded-full bg-[#e0d4bc]">
+          <div className="h-full w-2/3 animate-pulse rounded-full bg-[#161513]" />
+        </div>
+        {onSkip && (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="mt-5 rounded-full border border-[#d6c29a] bg-white/90 px-4 py-1.5 text-[11px] font-bold text-[#161513]"
+          >
+            Entrar ahora
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ensureLeafletLoaded() {
   return new Promise((resolve, reject) => {
     if (window.L) return resolve(window.L);
@@ -396,6 +437,7 @@ function CommunityRowCard({ profile, requestsCount = 0, postsCount = 0, isMine =
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState('Inicio');
   const [sessionUser, setSessionUser] = useState(null);
   const [authMode, setAuthMode] = useState('login');
@@ -482,8 +524,28 @@ export default function App() {
   const [sendingRequest, setSendingRequest] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState('');
   const [requestError, setRequestError] = useState('');
+  const [paintTick, setPaintTick] = useState(0);
 
   const todayIso = useMemo(() => new Date().toISOString().split('T')[0], []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSplash(false), 1050);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const forcePaint = () => {
+      document.documentElement.style.backgroundColor = uiTheme.bgColor;
+      document.body.style.backgroundColor = uiTheme.bgColor;
+      setPaintTick((n) => n + 1);
+    };
+    const t1 = setTimeout(forcePaint, 150);
+    window.addEventListener('pageshow', forcePaint);
+    return () => {
+      clearTimeout(t1);
+      window.removeEventListener('pageshow', forcePaint);
+    };
+  }, [uiTheme.bgColor]);
 
   const isAdmin = Boolean(sessionUser?.email) && adminEmails.includes(sessionUser.email.toLowerCase());
   const tabs = useMemo(() => {
@@ -912,7 +974,16 @@ export default function App() {
   }, [profiles, adminFilter, adminSearch]);
 
   return (
-    <div style={themeStyle} className="min-h-screen pb-28 md:pb-12">
+    <div data-paint={paintTick} style={themeStyle} className="min-h-screen pb-28 md:pb-12">
+      {showSplash && (
+        <BrandSplashScreen
+          brandName={uiCopy.brandName}
+          brandSubtitle={uiCopy.brandSubtitle}
+          theme={uiTheme}
+          onSkip={() => setShowSplash(false)}
+        />
+      )}
+
       <header style={{ backgroundColor: uiTheme.surfaceColor }} className="sticky top-0 z-30 border-b border-[#e0d4bc]/90 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 py-2.5">
           <button type="button" onClick={() => setActiveTab('Inicio')} className="flex items-center gap-2 text-left">
