@@ -63,20 +63,8 @@ function getDeterministicOffset(seedStr) {
 }
 
 const ROLES = ['Atleta', 'Coach', 'Gimnasio / Dojo'];
-const SKILL_LEVELS = [
-  'Principiante',
-  'Intermedio',
-  'Avanzado',
-  'Competidor',
-  'Profesional',
-];
-const ACTIVITY_TYPES = [
-  'Open Mat',
-  'Entrenar juntos',
-  'Interclub',
-  'Seminario',
-  'Aviso de gym',
-];
+const SKILL_LEVELS = ['Principiante', 'Intermedio', 'Avanzado', 'Competidor', 'Profesional'];
+const ACTIVITY_TYPES = ['Open Mat', 'Entrenar juntos', 'Interclub', 'Seminario', 'Aviso de gym'];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
@@ -91,8 +79,7 @@ const DEFAULT_UI_COPY = {
   heroTitle: 'Open mats, entrenar juntos y cartas de combate en CDMX.',
   heroSubtitle:
     'Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.',
-  pendingBannerText:
-    'Tu perfil ha sido creado, ahora espera a que un administrador te valide.',
+  pendingBannerText: 'Tu perfil ha sido creado, ahora espera a que un administrador te valide.',
   tabInicio: 'Inicio',
   tabTablero: 'Tablero',
   tabComunidad: 'Comunidad',
@@ -144,13 +131,7 @@ function getProfileDisciplines(profile) {
 }
 
 function getLevelNumber(level) {
-  const map = {
-    Principiante: '01',
-    Intermedio: '02',
-    Avanzado: '03',
-    Competidor: '04',
-    Profesional: '05',
-  };
+  const map = { Principiante: '01', Intermedio: '02', Avanzado: '03', Competidor: '04', Profesional: '05' };
   return map[level] || '01';
 }
 
@@ -178,10 +159,7 @@ function getCardShareUrl(profileId) {
 
 function ensureLeafletLoaded() {
   return new Promise((resolve, reject) => {
-    if (window.L) {
-      resolve(window.L);
-      return;
-    }
+    if (window.L) return resolve(window.L);
     if (!document.getElementById('leaflet-css')) {
       const link = document.createElement('link');
       link.id = 'leaflet-css';
@@ -189,10 +167,10 @@ function ensureLeafletLoaded() {
       link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
       document.head.appendChild(link);
     }
-    const existingScript = document.getElementById('leaflet-js');
-    if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(window.L));
-      existingScript.addEventListener('error', () => reject(new Error('Leaflet load error')));
+    const existing = document.getElementById('leaflet-js');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(window.L));
+      existing.addEventListener('error', () => reject(new Error('Leaflet load error')));
       return;
     }
     const script = document.createElement('script');
@@ -218,13 +196,7 @@ function CdmxLeafletMap({ isActive, profiles, selectedBorough, onSelectProfile }
       .then((L) => {
         if (cancelled || !mapContainerRef.current) return;
         if (!mapInstanceRef.current) {
-          const map = L.map(mapContainerRef.current, {
-            center: [19.41, -99.15],
-            zoom: 11,
-            minZoom: 10,
-            maxZoom: 18,
-            zoomControl: true,
-          });
+          const map = L.map(mapContainerRef.current, { center: [19.41, -99.15], zoom: 11, minZoom: 10, maxZoom: 18, zoomControl: true });
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; OpenStreetMap contributors',
             maxZoom: 19,
@@ -235,12 +207,8 @@ function CdmxLeafletMap({ isActive, profiles, selectedBorough, onSelectProfile }
         setMapStatus('ready');
         setTimeout(() => mapInstanceRef.current?.invalidateSize(), 120);
       })
-      .catch(() => {
-        if (!cancelled) setMapStatus('error');
-      });
-    return () => {
-      cancelled = true;
-    };
+      .catch(() => !cancelled && setMapStatus('error'));
+    return () => { cancelled = true; };
   }, [isActive]);
 
   useEffect(() => {
@@ -248,7 +216,6 @@ function CdmxLeafletMap({ isActive, profiles, selectedBorough, onSelectProfile }
     const map = mapInstanceRef.current;
     const group = layerGroupRef.current;
     if (!L || !map || !group || mapStatus !== 'ready' || !isActive) return;
-
     map.invalidateSize();
     group.clearLayers();
 
@@ -268,27 +235,14 @@ function CdmxLeafletMap({ isActive, profiles, selectedBorough, onSelectProfile }
       const base = getBoroughCoords(p.borough, p.map_lat, p.map_lng);
       const offset = getDeterministicOffset(p.id || p.full_name);
       const dim = 44;
-
       const memberIcon = L.divIcon({
         className: 'combatcv-member-pin',
-        html: `<div style="
-          width:${dim}px;height:${dim}px;border-radius:999px;
-          border:2.5px solid #c6a769;
-          background:#161513;color:#f3d18a;
-          display:flex;align-items:center;justify-content:center;
-          font-size:12px;font-weight:900;overflow:hidden;
-          box-shadow:0 6px 16px rgba(0,0,0,0.32);cursor:pointer;
-        ">
-          ${
-            p.photo_url
-              ? `<img src="${p.photo_url}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top;filter:grayscale(1) contrast(1.25);" />`
-              : (p.full_name || 'CC').slice(0, 2).toUpperCase()
-          }
+        html: `<div style="width:${dim}px;height:${dim}px;border-radius:999px;border:2.5px solid #c6a769;background:#161513;color:#f3d18a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,0.32);cursor:pointer;">
+          ${p.photo_url ? `<img src="${p.photo_url}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top;filter:grayscale(1) contrast(1.25);" />` : (p.full_name || 'CC').slice(0, 2).toUpperCase()}
         </div>`,
         iconSize: [dim, dim],
         iconAnchor: [dim / 2, dim / 2],
       });
-
       L.marker([base.lat + offset.dLat, base.lng + offset.dLng], { icon: memberIcon })
         .on('click', () => onSelectProfile(p))
         .addTo(group);
@@ -306,16 +260,8 @@ function CdmxLeafletMap({ isActive, profiles, selectedBorough, onSelectProfile }
       </div>
       <div className="relative h-[420px] w-full sm:h-[470px]">
         <div ref={mapContainerRef} className="h-full w-full" style={{ filter: 'saturate(0.92) contrast(1.02)' }} />
-        {mapStatus === 'loading' && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#f4efe4]/90 text-xs font-bold text-[#6f6758]">
-            Cargando mapa...
-          </div>
-        )}
-        {mapStatus === 'error' && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#f4efe4] p-4 text-center text-xs font-bold text-[#161513]">
-            No se pudo cargar el callejero externo.
-          </div>
-        )}
+        {mapStatus === 'loading' && <div className="absolute inset-0 flex items-center justify-center bg-[#f4efe4]/90 text-xs font-bold text-[#6f6758]">Cargando mapa...</div>}
+        {mapStatus === 'error' && <div className="absolute inset-0 flex items-center justify-center bg-[#f4efe4] p-4 text-center text-xs font-bold text-[#161513]">No se pudo cargar el callejero externo.</div>}
       </div>
     </div>
   );
@@ -327,11 +273,7 @@ function AvatarBadge({ profile, size = 'md' }) {
   if (profile.photo_url) {
     return <img src={profile.photo_url} alt={profile.full_name} className={`${dims} shrink-0 rounded-full border-2 border-[#c6a769] object-cover object-top grayscale contrast-125`} />;
   }
-  return (
-    <div className={`${dims} flex shrink-0 items-center justify-center rounded-full border-2 border-[#c6a769] bg-[#161513] font-black text-[#f7f3ea]`}>
-      {initials}
-    </div>
-  );
+  return <div className={`${dims} flex shrink-0 items-center justify-center rounded-full border-2 border-[#c6a769] bg-[#161513] font-black text-[#f7f3ea]`}>{initials}</div>;
 }
 
 function CombatPosterCard({ profile, requestsCount = 0, postsCount = 0, canManage = false, isMine = false, onSparrow, onShare, onEdit, onDelete, copiedId }) {
@@ -365,30 +307,16 @@ function CombatPosterCard({ profile, requestsCount = 0, postsCount = 0, canManag
         </div>
       </div>
       <div className="mt-3 grid grid-cols-4 rounded-2xl bg-[#161513] py-3 text-center text-[#f7f2e7]">
-        <div className="border-r border-white/15 px-1.5">
-          <p className="truncate text-xs font-black text-[#f3d18a]">{profile.fight_record || DEFAULT_RECORD}</p>
-          <p className="text-[9px] font-bold uppercase text-white/75">Récord</p>
-        </div>
-        <div className="border-r border-white/15 px-1.5">
-          <p className="text-sm font-black text-[#f3d18a]">{requestsCount}</p>
-          <p className="text-[9px] font-bold uppercase text-white/75">Entrenos</p>
-        </div>
-        <div className="border-r border-white/15 px-1.5">
-          <p className="truncate text-xs font-black text-[#f3d18a]">{profile.weight_class || '—'}</p>
-          <p className="text-[9px] font-bold uppercase text-white/75">Peso</p>
-        </div>
-        <div className="px-1.5">
-          <p className="truncate text-xs font-black text-[#f3d18a]">{locationLabel}</p>
-          <p className="text-[9px] font-bold uppercase text-white/75">Alcaldía</p>
-        </div>
+        <div className="border-r border-white/15 px-1.5"><p className="truncate text-xs font-black text-[#f3d18a]">{profile.fight_record || DEFAULT_RECORD}</p><p className="text-[9px] font-bold uppercase text-white/75">Récord</p></div>
+        <div className="border-r border-white/15 px-1.5"><p className="text-sm font-black text-[#f3d18a]">{requestsCount}</p><p className="text-[9px] font-bold uppercase text-white/75">Entrenos</p></div>
+        <div className="border-r border-white/15 px-1.5"><p className="truncate text-xs font-black text-[#f3d18a]">{profile.weight_class || '—'}</p><p className="text-[9px] font-bold uppercase text-white/75">Peso</p></div>
+        <div className="px-1.5"><p className="truncate text-xs font-black text-[#f3d18a]">{locationLabel}</p><p className="text-[9px] font-bold uppercase text-white/75">Alcaldía</p></div>
       </div>
       <div className="mt-3.5 text-center">
         <h3 className="text-xl font-black">{profile.full_name}</h3>
         <p className="mt-0.5 text-xs text-[#6f6758]">{codeTag} · {profileDisciplines.join(' · ') || profile.primary_discipline}</p>
         {profile.gym_name && <p className="mt-1.5 text-xs font-bold">Gimnasio: {profile.gym_name}</p>}
-        {profile.bio && profile.bio !== PENDING_BIO_DEFAULT && (
-          <p className="mt-2 rounded-xl border border-[#e3d7be] bg-[#fbf8f1] px-3 py-2 text-xs text-[#3a352c]">{profile.bio}</p>
-        )}
+        {profile.bio && profile.bio !== PENDING_BIO_DEFAULT && <p className="mt-2 rounded-xl border border-[#e3d7be] bg-[#fbf8f1] px-3 py-2 text-xs text-[#3a352c]">{profile.bio}</p>}
       </div>
       <div className="mt-3.5 space-y-2">
         <div className="grid grid-cols-2 gap-2">
@@ -397,9 +325,7 @@ function CombatPosterCard({ profile, requestsCount = 0, postsCount = 0, canManag
           ) : (
             <button type="button" onClick={() => onSparrow(profile)} className="rounded-full bg-[#161513] px-3 py-2.5 text-xs font-black uppercase text-[#f7f2e7]">Entrenar juntos</button>
           )}
-          <button type="button" onClick={() => onShare(profile)} className="rounded-full border border-[#161513]/25 bg-white px-3 py-2.5 text-xs font-extrabold uppercase text-[#161513]">
-            {copiedId === profile.id ? 'Copiada' : 'Compartir'}
-          </button>
+          <button type="button" onClick={() => onShare(profile)} className="rounded-full border border-[#161513]/25 bg-white px-3 py-2.5 text-xs font-extrabold uppercase text-[#161513]">{copiedId === profile.id ? 'Copiada' : 'Compartir'}</button>
         </div>
         {canManage && (
           <div className="grid grid-cols-2 gap-2">
@@ -458,27 +384,19 @@ export default function App() {
 
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [copiedId, setCopiedId] = useState('');
-  const [selectedBorough, setSelectedBorough] = useState('Todas');
-  const [mapDiscipline, setMapDiscipline] = useState('Todas');
-  const [mapRole, setMapRole] = useState('Todos');
 
+  // Filtros sincronizados entre Mapa y Comunidad
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedBorough, setSelectedBorough] = useState('Todas');
+  const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
+  const [selectedRole, setSelectedRole] = useState('Todos');
+
+  const [inboxMode, setInboxMode] = useState('received');
   const [adminSection, setAdminSection] = useState('perfiles');
   const [adminFilter, setAdminFilter] = useState('all');
   const [adminSearch, setAdminSearch] = useState('');
   const [adminNotice, setAdminNotice] = useState('');
   const [busyActionId, setBusyActionId] = useState('');
-
-  const [editingPostId, setEditingPostId] = useState('');
-  const [editingPostContent, setEditingPostContent] = useState('');
-  const [editingPostClub, setEditingPostClub] = useState('');
-  const [editingPostDate, setEditingPostDate] = useState('');
-
-  const [editingReqId, setEditingReqId] = useState('');
-  const [editingReqStatus, setEditingReqStatus] = useState('Pendiente');
-  const [editingReqDate, setEditingReqDate] = useState('');
-  const [editingReqTime, setEditingReqTime] = useState('12:00');
-  const [editingReqPlace, setEditingReqPlace] = useState('');
-  const [editingReqMessage, setEditingReqMessage] = useState('');
 
   const [editingId, setEditingId] = useState('');
   const [fullName, setFullName] = useState('');
@@ -489,6 +407,10 @@ export default function App() {
   const [weightClass, setWeightClass] = useState('');
   const [gymName, setGymName] = useState('');
   const [borough, setBorough] = useState('Cuauhtémoc');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -503,7 +425,6 @@ export default function App() {
   const [requestError, setRequestError] = useState('');
 
   const isAdmin = Boolean(sessionUser?.email) && adminEmails.includes(sessionUser.email.toLowerCase());
-
   const tabs = useMemo(() => {
     const base = [
       { id: 'Inicio', label: uiCopy.tabInicio || 'Inicio', icon: '⌂' },
@@ -516,40 +437,28 @@ export default function App() {
     return isAdmin ? [...base, { id: 'Admin', label: uiCopy.tabAdmin || 'Admin', icon: '⚙' }] : base;
   }, [isAdmin, uiCopy]);
 
-  const myProfile = useMemo(
-    () => (sessionUser ? profiles.find((p) => p.user_id === sessionUser.id) || null : null),
-    [profiles, sessionUser]
-  );
-
-  const availableTargets = useMemo(
-    () => profiles.filter((p) => p.approval_status === 'approved' && p.id !== myProfile?.id),
-    [profiles, myProfile]
-  );
+  const myProfile = useMemo(() => (sessionUser ? profiles.find((p) => p.user_id === sessionUser.id) || null : null), [profiles, sessionUser]);
+  const availableTargets = useMemo(() => profiles.filter((p) => p.approval_status === 'approved' && p.id !== myProfile?.id), [profiles, myProfile]);
 
   const activeFont = FONT_OPTIONS.find((f) => f.id === uiTheme.fontId)?.css || FONT_OPTIONS[0].css;
   const themeStyle = { fontFamily: activeFont, backgroundColor: uiTheme.bgColor, color: uiTheme.inkColor };
 
-  const adminAnalytics = useMemo(() => {
-    const totalProfiles = profiles.length;
-    const approvedProfiles = profiles.filter((p) => p.approval_status === 'approved').length;
-    const withPhotoCount = profiles.filter((p) => Boolean(p.photo_url?.trim())).length;
-    const photoAdoptionPct = totalProfiles ? Math.round((withPhotoCount / totalProfiles) * 100) : 0;
-    const totalReactions = posts.reduce((acc, post) => acc + (post.going_count || 0) + (post.interested_count || 0) + (post.kudos_count || 0), 0);
-    const acceptedRequests = requests.filter((r) => r.status === 'Aceptada').length;
-    return { totalProfiles, approvedProfiles, photoAdoptionPct, withPhotoCount, totalPosts: posts.length, totalReactions, totalRequests: requests.length, acceptedRequests };
-  }, [profiles, posts, requests]);
+  const visibleProfiles = useMemo(
+    () => (isAdmin ? profiles : profiles.filter((p) => p.approval_status === 'approved' || (sessionUser && p.user_id === sessionUser.id))),
+    [profiles, isAdmin, sessionUser]
+  );
 
-  const noPhotoCount = useMemo(() => profiles.filter((p) => !(p.photo_url || '').trim()).length, [profiles]);
-
-  const adminFilteredProfiles = useMemo(() => {
-    const q = adminSearch.trim().toLowerCase();
-    return profiles.filter((p) => {
-      const status = p.approval_status || 'pending';
-      const okFilter = adminFilter === 'all' || (adminFilter === 'no_photo' ? !(p.photo_url || '').trim() : status === adminFilter);
-      const text = `${p.full_name || ''} ${p.email || ''} ${p.gym_name || ''} ${p.borough || ''}`.toLowerCase();
-      return okFilter && (!q || text.includes(q));
+  const filteredProfiles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return visibleProfiles.filter((p) => {
+      const discs = getProfileDisciplines(p);
+      const okB = selectedBorough === 'Todas' || (p.borough || 'CDMX') === selectedBorough;
+      const okD = selectedDiscipline === 'Todas' || discs.includes(selectedDiscipline);
+      const okR = selectedRole === 'Todos' || (p.role || 'Atleta') === selectedRole;
+      const text = `${p.full_name || ''} ${p.gym_name || ''} ${p.borough || ''} ${discs.join(' ')}`.toLowerCase();
+      return okB && okD && okR && (!q || text.includes(q));
     });
-  }, [profiles, adminFilter, adminSearch]);
+  }, [visibleProfiles, searchQuery, selectedBorough, selectedDiscipline, selectedRole]);
 
   const requestsCountByProfile = useMemo(() => {
     const map = {};
@@ -563,13 +472,8 @@ export default function App() {
     return map;
   }, [posts]);
 
-  const mapProfiles = useMemo(() => {
-    const base = isAdmin ? profiles : profiles.filter((p) => p.approval_status === 'approved' || (sessionUser && p.user_id === sessionUser.id));
-    return base.filter((p) => {
-      const discs = getProfileDisciplines(p);
-      return (mapDiscipline === 'Todas' || discs.includes(mapDiscipline)) && (mapRole === 'Todos' || (p.role || 'Atleta') === mapRole);
-    });
-  }, [profiles, isAdmin, sessionUser, mapDiscipline, mapRole]);
+  const receivedRequests = useMemo(() => (!sessionUser ? [] : isAdmin && !myProfile ? requests : requests.filter((r) => myProfile && r.target_profile_id === myProfile.id)), [requests, sessionUser, myProfile, isAdmin]);
+  const sentRequests = useMemo(() => (!sessionUser ? [] : requests.filter((r) => r.requester_user_id === sessionUser.id)), [requests, sessionUser]);
 
   async function loadAll() {
     const [pRes, postRes, reqRes, settingsRes, adminsRes, reactRes] = await Promise.all([
@@ -588,16 +492,8 @@ export default function App() {
     if (!settingsRes.error && Array.isArray(settingsRes.data)) {
       const copyRow = settingsRes.data.find((r) => r.key === 'ui_copy');
       const themeRow = settingsRes.data.find((r) => r.key === 'ui_theme');
-      if (copyRow?.value) {
-        const mergedCopy = { ...DEFAULT_UI_COPY, ...copyRow.value };
-        setUiCopy(mergedCopy);
-        localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(mergedCopy));
-      }
-      if (themeRow?.value) {
-        const mergedTheme = { ...DEFAULT_UI_THEME, ...themeRow.value };
-        setUiTheme(mergedTheme);
-        localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(mergedTheme));
-      }
+      if (copyRow?.value) setUiCopy({ ...DEFAULT_UI_COPY, ...copyRow.value });
+      if (themeRow?.value) setUiTheme({ ...DEFAULT_UI_THEME, ...themeRow.value });
     }
     if (!pRes.error) setProfiles(pRes.data || []);
     if (!postRes.error) setPosts(postRes.data || []);
@@ -612,73 +508,29 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!photoFile) return setPhotoPreview('');
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
+
+  useEffect(() => {
     if (availableTargets.length > 0 && !availableTargets.some((p) => p.id === targetProfileId)) {
       setTargetProfileId(availableTargets[0].id);
     }
   }, [availableTargets, targetProfileId]);
 
-  async function handleAuthSubmit(e) {
-    e.preventDefault();
-    setAuthError('');
-    setAuthBusy(true);
-    const action = authMode === 'register'
-      ? supabase.auth.signUp({ email: authEmail.trim(), password: authPassword })
-      : supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
-    const { error } = await action;
-    setAuthBusy(false);
-    if (error) return setAuthError(error.message);
-    await loadAll();
-  }
-
-  async function handleGrantAdminForProfile(profile) {
-    setAdminNotice('');
-    if (!isAdmin) return;
-    let clean = (profile.email || '').trim().toLowerCase();
-    if (!clean || !clean.includes('@')) {
-      const typed = window.prompt(`Escribe el correo para hacer admin a ${profile.full_name}:`);
-      clean = (typed || '').trim().toLowerCase();
-      if (!clean || !clean.includes('@')) return setAdminNotice('Correo inválido.');
-      await supabase.from('profiles').update({ email: clean }).eq('id', profile.id);
-    }
-    setBusyActionId(`grant-${profile.id}`);
-    const { error } = await supabase.from('admin_users').upsert({ email: clean }, { onConflict: 'email' });
-    setBusyActionId('');
-    if (error) return setAdminNotice(`Error: ${error.message}`);
-    setAdminNotice(`${profile.full_name} (${clean}) ahora es administrador.`);
-    await loadAll();
-  }
-
-  async function handleRevokeAdmin(emailInput) {
-    const clean = (emailInput || '').trim().toLowerCase();
-    if (!isAdmin || !clean || clean === ADMIN_EMAIL.toLowerCase()) return;
-    setBusyActionId(`revoke-${clean}`);
-    await supabase.from('admin_users').delete().eq('email', clean);
-    setBusyActionId('');
-    setAdminNotice(`Se quitó el rol de admin a ${clean}.`);
-    await loadAll();
-  }
-
-  async function handleSetApproval(profileId, nextStatus) {
-    if (!isAdmin) return;
-    setBusyActionId(profileId);
-    if (nextStatus === 'rejected') {
-      await supabase.from('profiles').delete().eq('id', profileId);
-      setAdminNotice('Cuenta rechazada y eliminada.');
-    } else {
-      await supabase.from('profiles').update({ approval_status: nextStatus }).eq('id', profileId);
-      setAdminNotice('Cuenta aprobada.');
-    }
-    setBusyActionId('');
-    await loadAll();
-  }
-
-  async function handleDeleteProfile(profile) {
-    if (!window.confirm(`¿Borrar la carta de ${profile.full_name}?`)) return;
-    setBusyActionId(profile.id);
-    await supabase.from('profiles').delete().eq('id', profile.id);
-    setBusyActionId('');
-    if (selectedProfile?.id === profile.id) setSelectedProfile(null);
-    await loadAll();
+  async function uploadSelectedPhoto() {
+    if (!photoFile) return photoUrl.trim();
+    if (!photoFile.type.startsWith('image/')) throw new Error('Selecciona una imagen válida.');
+    if (photoFile.size > 5 * 1024 * 1024) throw new Error('Máximo 5 MB.');
+    setUploadingPhoto(true);
+    const ext = (photoFile.name.split('.').pop() || 'jpg').toLowerCase();
+    const path = `cards/${sessionUser.id}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from('profile-photos').upload(path, photoFile);
+    setUploadingPhoto(false);
+    if (error) throw new Error(error.message);
+    return supabase.storage.from('profile-photos').getPublicUrl(path).data?.publicUrl || '';
   }
 
   function handleStartEdit(profile) {
@@ -692,14 +544,24 @@ export default function App() {
     setWeightClass(profile.weight_class || '');
     setGymName(profile.gym_name || '');
     setBorough(profile.borough && BOROUGH_COORDS[profile.borough] ? profile.borough : 'Cuauhtémoc');
+    setPhotoUrl(profile.photo_url || '');
+    setPhotoFile(null);
     setBio(profile.bio === PENDING_BIO_DEFAULT ? '' : profile.bio || '');
     setActiveTab('Mi carta');
   }
 
   async function handleSaveProfile(e) {
     e.preventDefault();
+    setSaveError('');
     if (!sessionUser || !fullName.trim()) return setSaveError('Completa tu nombre.');
     setSaving(true);
+    let finalPhoto = photoUrl.trim();
+    try {
+      finalPhoto = await uploadSelectedPhoto();
+    } catch (err) {
+      setSaving(false);
+      return setSaveError(err.message);
+    }
     const cleanBorough = BOROUGH_COORDS[borough] ? borough : 'Cuauhtémoc';
     const coords = BOROUGH_COORDS[cleanBorough];
     const payload = {
@@ -715,6 +577,7 @@ export default function App() {
       map_lat: coords.lat,
       map_lng: coords.lng,
       city_zone: `${cleanBorough} · CDMX`,
+      photo_url: finalPhoto,
       bio: bio.trim(),
     };
     const { error } = editingId
@@ -723,98 +586,9 @@ export default function App() {
     setSaving(false);
     if (error) return setSaveError(error.message);
     setEditingId('');
+    setPhotoFile(null);
     await loadAll();
     setActiveTab('Comunidad');
-  }
-
-  async function handleSaveUiTheme(e) {
-    e.preventDefault();
-    localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(uiTheme));
-    const { error } = await supabase.from('app_settings').upsert({ key: 'ui_theme', value: uiTheme, updated_at: new Date().toISOString() }, { onConflict: 'key' });
-    setThemeSavedNotice(error ? `Guardado local (SQL: ${error.message})` : 'Estilo guardado para todos.');
-    setTimeout(() => setThemeSavedNotice(''), 3000);
-  }
-
-  async function handleSaveUiCopy(e) {
-    e.preventDefault();
-    localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
-    const { error } = await supabase.from('app_settings').upsert({ key: 'ui_copy', value: uiCopy, updated_at: new Date().toISOString() }, { onConflict: 'key' });
-    setCopySavedNotice(error ? `Guardado local (SQL: ${error.message})` : 'Textos guardados para todos.');
-    setTimeout(() => setCopySavedNotice(''), 3000);
-  }
-
-  function startEditPost(post) {
-    setEditingPostId(post.id);
-    setEditingPostClub(post.club_name || post.author_name || '');
-    setEditingPostDate(post.event_date || '');
-    setEditingPostContent(post.content || '');
-  }
-
-  async function handleSavePost(postId) {
-    setBusyActionId(postId);
-    await supabase.from('activity_posts').update({ club_name: editingPostClub.trim(), event_date: editingPostDate.trim(), content: editingPostContent.trim() }).eq('id', postId);
-    setBusyActionId('');
-    setEditingPostId('');
-    setAdminNotice('Publicación actualizada.');
-    await loadAll();
-  }
-
-  async function handleDeletePost(postId) {
-    if (!window.confirm('¿Borrar esta publicación?')) return;
-    setBusyActionId(postId);
-    await supabase.from('activity_posts').delete().eq('id', postId);
-    setBusyActionId('');
-    setAdminNotice('Publicación eliminada.');
-    await loadAll();
-  }
-
-  function startEditRequest(req) {
-    setEditingReqId(req.id);
-    setEditingReqStatus(req.status || 'Pendiente');
-    setEditingReqDate(req.agreed_date || '');
-    setEditingReqTime(req.agreed_time || '12:00');
-    setEditingReqPlace(req.agreed_place || req.zone_note || '');
-    setEditingReqMessage(req.message || '');
-  }
-
-  async function handleSaveRequest(reqId) {
-    setBusyActionId(reqId);
-    await supabase.from('sparring_requests').update({
-      status: editingReqStatus,
-      agreed_date: editingReqDate,
-      agreed_time: editingReqTime,
-      agreed_place: editingReqPlace,
-      zone_note: editingReqPlace,
-      message: editingReqMessage,
-    }).eq('id', reqId);
-    setBusyActionId('');
-    setEditingReqId('');
-    setAdminNotice('Encuentro actualizado.');
-    await loadAll();
-  }
-
-  async function handleDeleteRequest(reqId) {
-    if (!window.confirm('¿Borrar este encuentro/solicitud?')) return;
-    setBusyActionId(reqId);
-    await supabase.from('sparring_requests').delete().eq('id', reqId);
-    setBusyActionId('');
-    setAdminNotice('Encuentro eliminado.');
-    await loadAll();
-  }
-
-  async function handleReactPost(post, reactionType) {
-    if (!sessionUser) return;
-    const existing = reactions.find((r) => r.post_id === post.id && r.user_id === sessionUser.id);
-    if (existing && existing.reaction_type === reactionType) await supabase.from('activity_reactions').delete().eq('id', existing.id);
-    else if (existing) await supabase.from('activity_reactions').update({ reaction_type: reactionType }).eq('id', existing.id);
-    else await supabase.from('activity_reactions').insert([{ post_id: post.id, user_id: sessionUser.id, reaction_type: reactionType }]);
-    const { data: postReactions } = await supabase.from('activity_reactions').select('reaction_type').eq('post_id', post.id);
-    await supabase.from('activity_posts').update({
-      going_count: (postReactions || []).filter((r) => r.reaction_type === 'going').length,
-      interested_count: (postReactions || []).filter((r) => r.reaction_type === 'interested').length,
-      kudos_count: (postReactions || []).filter((r) => r.reaction_type === 'kudos').length,
-    }).eq('id', post.id);
-    await loadAll();
   }
 
   async function handleSendRequest(e) {
@@ -841,6 +615,21 @@ export default function App() {
     setRequestFeedback('Invitación enviada.');
     await loadAll();
   }
+
+  async function handleUpdateRequestStatus(req, status) {
+    setBusyActionId(req.id);
+    await supabase.from('sparring_requests').update({ status }).eq('id', req.id);
+    setBusyActionId('');
+    await loadAll();
+  }
+
+  const adminFilteredProfiles = useMemo(() => {
+    const q = adminSearch.trim().toLowerCase();
+    return profiles.filter((p) => {
+      const okF = adminFilter === 'all' || (adminFilter === 'no_photo' ? !(p.photo_url || '').trim() : (p.approval_status || 'pending') === adminFilter);
+      return okF && (!q || `${p.full_name || ''} ${p.email || ''} ${p.borough || ''}`.toLowerCase().includes(q));
+    });
+  }, [profiles, adminFilter, adminSearch]);
 
   return (
     <div style={themeStyle} className="min-h-screen pb-28 md:pb-12">
@@ -873,76 +662,98 @@ export default function App() {
           </section>
         )}
 
-        {activeTab === 'Tablero' && (
-          <div className="space-y-3">
-            {posts.map((post) => (
-              <article key={post.id} style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-2xl border border-[#e0d4bc] p-4">
-                <p className="font-black">{post.club_name || post.author_name}</p>
-                <p className="text-sm opacity-90">{post.content}</p>
-                <div className="mt-3 flex gap-2">
-                  <button type="button" onClick={() => handleReactPost(post, 'going')} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f7f2e7]">Voy · {post.going_count || 0}</button>
-                  <button type="button" onClick={() => handleReactPost(post, 'kudos')} className="rounded-full border border-[#161513]/20 bg-white px-3 py-1 text-xs font-bold text-[#161513]">Apoyo · {post.kudos_count || 0}</button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        {activeTab === 'Comunidad' && (
-          <div className="space-y-2.5">
-            {profiles.map((p) => (
-              <CommunityRowCard key={p.id} profile={p} requestsCount={requestsCountByProfile[p.id] || 0} postsCount={postsCountByProfile[p.id] || 0} isMine={Boolean(sessionUser && p.user_id === sessionUser.id)} onOpen={setSelectedProfile} />
-            ))}
-          </div>
-        )}
-
-        {activeTab === 'Encuentros' && (
-          <section style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-2xl border border-[#e0d4bc] p-4">
-            <h2 className="text-base font-black uppercase">Invitar a entrenar juntos</h2>
-            <form onSubmit={handleSendRequest} className="mt-3 space-y-2.5">
-              <select value={targetProfileId} onChange={(e) => setTargetProfileId(e.target.value)} className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
-                {availableTargets.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.borough || 'CDMX'})</option>)}
-              </select>
-              <div className="grid gap-2 sm:grid-cols-3">
-                <select value={requestDiscipline} onChange={(e) => setRequestDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
-                  {DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-                <input type="date" value={requestDate} onChange={(e) => setRequestDate(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-                <input type="time" value={requestTime} onChange={(e) => setRequestTime(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-              </div>
-              <input type="text" value={zoneNote} onChange={(e) => setZoneNote(e.target.value)} placeholder="Gimnasio o zona" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-              <textarea rows={2} value={requestMessage} onChange={(e) => setRequestMessage(e.target.value)} placeholder="Mensaje" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-              {requestError && <p className="text-xs font-bold text-rose-700">{requestError}</p>}
-              {requestFeedback && <p className="text-xs font-bold text-emerald-700">{requestFeedback}</p>}
-              <button type="submit" className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">Enviar</button>
-            </form>
-          </section>
-        )}
-
-        {activeTab === 'Mapa' && (
+        {(activeTab === 'Comunidad' || activeTab === 'Mapa') && (
           <section className="space-y-3">
-            <div className="grid gap-2 rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-3 sm:grid-cols-3">
+            <div className="grid gap-2 rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-3 sm:grid-cols-4">
+              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar..." className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
               <select value={selectedBorough} onChange={(e) => setSelectedBorough(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
-                <option value="Todas">Todas las zonas</option>
+                <option value="Todas">Todas las alcaldías</option>
                 {CDMX_BOROUGHS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
               </select>
-              <select value={mapDiscipline} onChange={(e) => setMapDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
+              <select value={selectedDiscipline} onChange={(e) => setSelectedDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
                 <option value="Todas">Todas las disciplinas</option>
                 {DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
-              <select value={mapRole} onChange={(e) => setMapRole(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
+              <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
                 <option value="Todos">Todos los roles</option>
                 {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
-            <CdmxLeafletMap isActive={activeTab === 'Mapa'} profiles={mapProfiles} selectedBorough={selectedBorough} onSelectProfile={setSelectedProfile} />
+            {activeTab === 'Mapa' ? (
+              <CdmxLeafletMap isActive={activeTab === 'Mapa'} profiles={filteredProfiles} selectedBorough={selectedBorough} onSelectProfile={setSelectedProfile} />
+            ) : (
+              <div className="space-y-2.5">
+                {filteredProfiles.map((p) => (
+                  <CommunityRowCard key={p.id} profile={p} requestsCount={requestsCountByProfile[p.id] || 0} postsCount={postsCountByProfile[p.id] || 0} isMine={Boolean(sessionUser && p.user_id === sessionUser.id)} onOpen={setSelectedProfile} />
+                ))}
+              </div>
+            )}
           </section>
+        )}
+
+        {activeTab === 'Encuentros' && (
+          <div className="space-y-4">
+            <section style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-2xl border border-[#e0d4bc] p-4">
+              <h2 className="text-base font-black uppercase">Invitar a entrenar juntos</h2>
+              <form onSubmit={handleSendRequest} className="mt-3 space-y-2.5">
+                <select value={targetProfileId} onChange={(e) => setTargetProfileId(e.target.value)} className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
+                  {availableTargets.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.borough || 'CDMX'})</option>)}
+                </select>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <select value={requestDiscipline} onChange={(e) => setRequestDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+                  <input type="date" value={requestDate} onChange={(e) => setRequestDate(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                  <input type="time" value={requestTime} onChange={(e) => setRequestTime(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                </div>
+                <input type="text" value={zoneNote} onChange={(e) => setZoneNote(e.target.value)} placeholder="Gimnasio o zona" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                <textarea rows={2} value={requestMessage} onChange={(e) => setRequestMessage(e.target.value)} placeholder="Mensaje" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                {requestError && <p className="text-xs font-bold text-rose-700">{requestError}</p>}
+                {requestFeedback && <p className="text-xs font-bold text-emerald-700">{requestFeedback}</p>}
+                <button type="submit" className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">Enviar</button>
+              </form>
+            </section>
+
+            <section style={{ backgroundColor: uiTheme.surfaceColor }} className="space-y-2.5 rounded-2xl border border-[#e0d4bc] p-4">
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setInboxMode('received')} className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase ${inboxMode === 'received' ? 'bg-[#161513] text-[#f7f2e7]' : 'bg-white text-[#161513]'}`}>Recibidas ({receivedRequests.length})</button>
+                <button type="button" onClick={() => setInboxMode('sent')} className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase ${inboxMode === 'sent' ? 'bg-[#161513] text-[#f7f2e7]' : 'bg-white text-[#161513]'}`}>Enviadas ({sentRequests.length})</button>
+              </div>
+              {(inboxMode === 'received' ? receivedRequests : sentRequests).map((r) => (
+                <div key={r.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold">{inboxMode === 'received' ? `De: ${r.requester_name}` : `Para: ${r.target_name}`}</p>
+                    <span className="rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#f3d18a]">{r.status || 'Pendiente'}</span>
+                  </div>
+                  <p className="text-xs opacity-75">{r.discipline} · {r.agreed_date || '—'} · {r.agreed_time || '—'} · {r.agreed_place || r.zone_note || 'CDMX'}</p>
+                  {r.status === 'Aceptada' && (
+                    <p className="mt-2 rounded-lg border border-[#d6c29a] bg-[#fbf8f1] px-2.5 py-1.5 text-xs font-bold text-[#8d7443]">
+                      Cita confirmada: {r.agreed_date || '—'} a las {r.agreed_time || '—'} en {r.agreed_place || r.zone_note || 'CDMX'}
+                    </p>
+                  )}
+                  {inboxMode === 'received' && (r.status || 'Pendiente') === 'Pendiente' && (
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" disabled={busyActionId === r.id} onClick={() => handleUpdateRequestStatus(r, 'Aceptada')} className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white">Aceptar</button>
+                      <button type="button" disabled={busyActionId === r.id} onClick={() => handleUpdateRequestStatus(r, 'Declinada')} className="rounded-full border px-3 py-1 text-xs font-bold">Declinar</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+          </div>
         )}
 
         {activeTab === 'Mi carta' && (
           <section style={{ backgroundColor: uiTheme.surfaceColor }} className="space-y-4 rounded-2xl border border-[#e0d4bc] p-4">
             {!sessionUser ? (
-              <form onSubmit={handleAuthSubmit} className="space-y-2.5">
+              <form onSubmit={async (e) => {
+                e.preventDefault();
+                setAuthError('');
+                setAuthBusy(true);
+                const fn = authMode === 'register' ? supabase.auth.signUp : supabase.auth.signInWithPassword;
+                const { error } = await fn.call(supabase.auth, { email: authEmail.trim(), password: authPassword });
+                setAuthBusy(false);
+                if (error) setAuthError(error.message);
+                else await loadAll();
+              }} className="space-y-2.5">
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setAuthMode('login')} className={`flex-1 rounded-full py-2 text-xs font-bold uppercase ${authMode === 'login' ? 'bg-[#161513] text-[#f7f2e7]' : 'bg-white'}`}>Entrar</button>
                   <button type="button" onClick={() => setAuthMode('register')} className={`flex-1 rounded-full py-2 text-xs font-bold uppercase ${authMode === 'register' ? 'bg-[#161513] text-[#f7f2e7]' : 'bg-white'}`}>Registrarse</button>
@@ -972,9 +783,18 @@ export default function App() {
                 <select value={borough} onChange={(e) => setBorough(e.target.value)} className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
                   {CDMX_BOROUGHS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
                 </select>
+                <div className="space-y-2 rounded-xl border border-[#d6c7aa] bg-white p-3 text-[#161513]">
+                  <div className="flex items-center justify-between gap-2">
+                    <input type="file" accept="image/*" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} className="block w-full text-xs" />
+                    {(photoPreview || photoUrl) && (
+                      <button type="button" onClick={() => { setPhotoFile(null); setPhotoPreview(''); setPhotoUrl(''); }} className="shrink-0 rounded-full border border-rose-700/30 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700">Quitar foto</button>
+                    )}
+                  </div>
+                  <input type="url" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="O URL de foto" className="w-full rounded-xl border border-[#e0d4bc] bg-[#fbf8f1] px-3 py-1.5 text-xs" />
+                </div>
                 <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Bio" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                 {saveError && <p className="text-xs text-rose-700">{saveError}</p>}
-                <button type="submit" disabled={saving} className="w-full rounded-full bg-[#161513] py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]">Guardar</button>
+                <button type="submit" disabled={saving || uploadingPhoto} className="w-full rounded-full bg-[#161513] py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]">{uploadingPhoto ? 'Subiendo foto...' : saving ? 'Guardando...' : 'Guardar'}</button>
               </form>
             )}
           </section>
@@ -985,131 +805,81 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-black uppercase">Admin Total</h2>
               <div className="flex flex-wrap gap-1.5">
-                {[
-                  ['perfiles', 'Perfiles'],
-                  ['diseno', 'Colores y letras'],
-                  ['textos', 'Todas las palabras'],
-                  ['tablero', 'Tablero'],
-                  ['encuentros', 'Encuentros'],
-                ].map(([id, label]) => (
-                  <button key={id} type="button" onClick={() => setAdminSection(id)} className={`rounded-full px-3 py-1 text-xs font-bold ${adminSection === id ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#e0d4bc] bg-white text-[#161513]'}`}>
-                    {label}
-                  </button>
+                {[['perfiles', 'Perfiles'], ['diseno', 'Colores y letras'], ['textos', 'Palabras']].map(([id, label]) => (
+                  <button key={id} type="button" onClick={() => setAdminSection(id)} className={`rounded-full px-3 py-1 text-xs font-bold ${adminSection === id ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#e0d4bc] bg-white text-[#161513]'}`}>{label}</button>
                 ))}
               </div>
             </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-xl border border-[#e0d4bc] bg-white p-3 text-[#161513]">
-                <p className="text-[10px] font-bold uppercase opacity-70">Cartas</p>
-                <p className="text-xl font-black">{adminAnalytics.totalProfiles}</p>
-                <p className="text-[11px] opacity-70">{adminAnalytics.approvedProfiles} aprobadas</p>
-              </div>
-              <div className="rounded-xl border border-[#e0d4bc] bg-white p-3 text-[#161513]">
-                <p className="text-[10px] font-bold uppercase opacity-70">Con foto</p>
-                <p className="text-xl font-black">{adminAnalytics.photoAdoptionPct}%</p>
-                <p className="text-[11px] opacity-70">{adminAnalytics.withPhotoCount} socios</p>
-              </div>
-              <div className="rounded-xl border border-[#e0d4bc] bg-white p-3 text-[#161513]">
-                <p className="text-[10px] font-bold uppercase opacity-70">Tablero</p>
-                <p className="text-xl font-black">{adminAnalytics.totalPosts}</p>
-                <p className="text-[11px] opacity-70">{adminAnalytics.totalReactions} reacciones</p>
-              </div>
-              <div className="rounded-xl border border-[#e0d4bc] bg-white p-3 text-[#161513]">
-                <p className="text-[10px] font-bold uppercase opacity-70">Entrenos</p>
-                <p className="text-xl font-black">{adminAnalytics.totalRequests}</p>
-                <p className="text-[11px] opacity-70">{adminAnalytics.acceptedRequests} aceptados</p>
-              </div>
-            </div>
-
             {adminNotice && <p className="text-xs font-bold text-[#8d7443]">{adminNotice}</p>}
-
             {adminSection === 'diseno' && (
-              <form onSubmit={handleSaveUiTheme} className="space-y-3 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]">
-                <h3 className="text-xs font-black uppercase">Colores y tipografía</h3>
+              <form onSubmit={async (e) => {
+                e.preventDefault();
+                localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(uiTheme));
+                await supabase.from('app_settings').upsert({ key: 'ui_theme', value: uiTheme, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+                setThemeSavedNotice('Guardado.');
+                setTimeout(() => setThemeSavedNotice(''), 2500);
+              }} className="space-y-3 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <label className="text-xs font-bold">Fondo<input type="color" value={uiTheme.bgColor} onChange={(e) => setUiTheme((p) => ({ ...p, bgColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border border-[#e0d4bc]" /></label>
-                  <label className="text-xs font-bold">Tarjetas<input type="color" value={uiTheme.surfaceColor} onChange={(e) => setUiTheme((p) => ({ ...p, surfaceColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border border-[#e0d4bc]" /></label>
-                  <label className="text-xs font-bold">Acento<input type="color" value={uiTheme.accentColor} onChange={(e) => setUiTheme((p) => ({ ...p, accentColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border border-[#e0d4bc]" /></label>
-                  <label className="text-xs font-bold">Texto<input type="color" value={uiTheme.inkColor} onChange={(e) => setUiTheme((p) => ({ ...p, inkColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border border-[#e0d4bc]" /></label>
+                  <label className="text-xs font-bold">Fondo<input type="color" value={uiTheme.bgColor} onChange={(e) => setUiTheme((p) => ({ ...p, bgColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border" /></label>
+                  <label className="text-xs font-bold">Tarjetas<input type="color" value={uiTheme.surfaceColor} onChange={(e) => setUiTheme((p) => ({ ...p, surfaceColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border" /></label>
+                  <label className="text-xs font-bold">Acento<input type="color" value={uiTheme.accentColor} onChange={(e) => setUiTheme((p) => ({ ...p, accentColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border" /></label>
+                  <label className="text-xs font-bold">Texto<input type="color" value={uiTheme.inkColor} onChange={(e) => setUiTheme((p) => ({ ...p, inkColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border" /></label>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <select value={uiTheme.fontId} onChange={(e) => setUiTheme((p) => ({ ...p, fontId: e.target.value }))} className="rounded-lg border border-[#e0d4bc] bg-[#faf6ee] px-3 py-2 text-xs font-bold">
+                <div className="flex gap-2">
+                  <select value={uiTheme.fontId} onChange={(e) => setUiTheme((p) => ({ ...p, fontId: e.target.value }))} className="rounded-lg border bg-[#faf6ee] px-3 py-2 text-xs font-bold">
                     {FONT_OPTIONS.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
                   </select>
                   <button type="submit" className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]">Guardar estilo</button>
-                  <button type="button" onClick={() => setUiTheme(DEFAULT_UI_THEME)} className="rounded-lg border border-[#e0d4bc] bg-[#faf6ee] px-3 py-2 text-xs font-bold">Restaurar</button>
                 </div>
                 {themeSavedNotice && <p className="text-xs font-bold text-[#8d7443]">{themeSavedNotice}</p>}
               </form>
             )}
-
             {adminSection === 'textos' && (
-              <form onSubmit={handleSaveUiCopy} className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]">
-                <h3 className="text-xs font-black uppercase">Editar cada palabra y pestaña</h3>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <input type="text" value={uiCopy.brandName} onChange={(e) => setUiCopy((p) => ({ ...p, brandName: e.target.value }))} placeholder="Nombre de la app" className="rounded-xl border border-[#e0d4bc] px-3 py-2 text-sm" />
-                  <input type="text" value={uiCopy.brandSubtitle} onChange={(e) => setUiCopy((p) => ({ ...p, brandSubtitle: e.target.value }))} placeholder="Subtítulo superior" className="rounded-xl border border-[#e0d4bc] px-3 py-2 text-sm" />
-                </div>
-                <input type="text" value={uiCopy.heroEyebrow} onChange={(e) => setUiCopy((p) => ({ ...p, heroEyebrow: e.target.value }))} placeholder="Etiqueta Inicio" className="w-full rounded-xl border border-[#e0d4bc] px-3 py-2 text-sm" />
-                <input type="text" value={uiCopy.heroTitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroTitle: e.target.value }))} placeholder="Título Inicio" className="w-full rounded-xl border border-[#e0d4bc] px-3 py-2 text-sm" />
-                <textarea rows={2} value={uiCopy.heroSubtitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroSubtitle: e.target.value }))} placeholder="Subtítulo Inicio" className="w-full rounded-xl border border-[#e0d4bc] px-3 py-2 text-sm" />
-                <input type="text" value={uiCopy.pendingBannerText} onChange={(e) => setUiCopy((p) => ({ ...p, pendingBannerText: e.target.value }))} placeholder="Aviso pendiente" className="w-full rounded-xl border border-[#e0d4bc] px-3 py-2 text-sm" />
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {[
-                    ['tabInicio', 'Pestaña Inicio'],
-                    ['tabTablero', 'Pestaña Tablero'],
-                    ['tabComunidad', 'Pestaña Comunidad'],
-                    ['tabEncuentros', 'Pestaña Encuentros'],
-                    ['tabMapa', 'Pestaña Mapa'],
-                    ['tabCarta', 'Pestaña Mi carta'],
-                    ['tabAdmin', 'Pestaña Admin'],
-                  ].map(([k, ph]) => (
-                    <input key={k} type="text" value={uiCopy[k]} onChange={(e) => setUiCopy((p) => ({ ...p, [k]: e.target.value }))} placeholder={ph} className="rounded-xl border border-[#e0d4bc] px-2.5 py-1.5 text-xs" />
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <button type="submit" className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]">Guardar para todos</button>
-                  <button type="button" onClick={() => setUiCopy(DEFAULT_UI_COPY)} className="rounded-lg border border-[#e0d4bc] bg-[#faf6ee] px-3 py-2 text-xs font-bold">Restaurar</button>
-                </div>
+              <form onSubmit={async (e) => {
+                e.preventDefault();
+                localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
+                await supabase.from('app_settings').upsert({ key: 'ui_copy', value: uiCopy, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+                setCopySavedNotice('Guardado.');
+                setTimeout(() => setCopySavedNotice(''), 2500);
+              }} className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]">
+                <input type="text" value={uiCopy.heroTitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroTitle: e.target.value }))} className="w-full rounded-xl border px-3 py-2 text-sm" />
+                <textarea rows={2} value={uiCopy.heroSubtitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroSubtitle: e.target.value }))} className="w-full rounded-xl border px-3 py-2 text-sm" />
+                <button type="submit" className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]">Guardar para todos</button>
                 {copySavedNotice && <p className="text-xs font-bold text-[#8d7443]">{copySavedNotice}</p>}
               </form>
             )}
-
             {adminSection === 'perfiles' && (
               <>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <input type="text" value={adminSearch} onChange={(e) => setAdminSearch(e.target.value)} placeholder="Buscar socio o correo..." className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs text-[#161513]" />
+                  <input type="text" value={adminSearch} onChange={(e) => setAdminSearch(e.target.value)} placeholder="Buscar..." className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs text-[#161513]" />
                   <select value={adminFilter} onChange={(e) => setAdminFilter(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-bold text-[#161513]">
                     <option value="all">Todas</option>
                     <option value="pending">Pendientes</option>
                     <option value="approved">Aprobadas</option>
-                    <option value="no_photo">Sin foto ({noPhotoCount})</option>
+                    <option value="no_photo">Sin foto</option>
                   </select>
                 </div>
                 <div className="space-y-2.5">
                   {adminFilteredProfiles.map((p) => {
                     const cleanEmail = (p.email || '').trim().toLowerCase();
                     const isProfileAdmin = cleanEmail && adminEmails.includes(cleanEmail);
-                    const isPrimaryAdmin = cleanEmail === ADMIN_EMAIL.toLowerCase();
                     return (
                       <div key={p.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-bold">{p.full_name} · {p.borough || 'CDMX'}</p>
-                          <span className="rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] uppercase text-[#f3d18a]">{p.approval_status || 'pending'}</span>
-                        </div>
+                        <p className="text-sm font-bold">{p.full_name} · {p.borough || 'CDMX'}</p>
                         <p className="text-xs opacity-70">{p.role} · {p.primary_discipline}{cleanEmail ? ` · ${cleanEmail}` : ''}</p>
                         <div className="mt-2.5 flex flex-wrap gap-2">
                           {p.approval_status !== 'approved' && (
-                            <>
-                              <button type="button" disabled={busyActionId === p.id} onClick={() => handleSetApproval(p.id, 'approved')} className="rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white">Aprobar</button>
-                              <button type="button" disabled={busyActionId === p.id} onClick={() => handleSetApproval(p.id, 'rejected')} className="rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3 py-1.5 text-xs font-semibold">Rechazar</button>
-                            </>
+                            <button type="button" onClick={async () => { await supabase.from('profiles').update({ approval_status: 'approved' }).eq('id', p.id); setAdminNotice('Aprobado.'); await loadAll(); }} className="rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white">Aprobar</button>
                           )}
                           <button type="button" onClick={() => handleStartEdit(p)} className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f7f2e7]">Editar</button>
-                          <button type="button" onClick={() => handleDeleteProfile(p)} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">Eliminar</button>
-                          {!isPrimaryAdmin && (
-                            <button type="button" onClick={() => (isProfileAdmin ? handleRevokeAdmin(cleanEmail) : handleGrantAdminForProfile(p))} className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-bold">
+                          <button type="button" onClick={async () => { if (!window.confirm('¿Borrar?')) return; await supabase.from('profiles').delete().eq('id', p.id); await loadAll(); }} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">Eliminar</button>
+                          {cleanEmail !== ADMIN_EMAIL.toLowerCase() && (
+                            <button type="button" onClick={async () => {
+                              if (isProfileAdmin) await supabase.from('admin_users').delete().eq('email', cleanEmail);
+                              else await supabase.from('admin_users').upsert({ email: cleanEmail }, { onConflict: 'email' });
+                              setAdminNotice(isProfileAdmin ? 'Admin quitado.' : 'Admin asignado.');
+                              await loadAll();
+                            }} className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-bold">
                               {isProfileAdmin ? 'Quitar admin' : 'Hacer admin'}
                             </button>
                           )}
@@ -1119,72 +889,6 @@ export default function App() {
                   })}
                 </div>
               </>
-            )}
-
-            {adminSection === 'tablero' && (
-              <div className="space-y-2.5">
-                {posts.map((post) => (
-                  <div key={post.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
-                    {editingPostId === post.id ? (
-                      <div className="space-y-2">
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <input type="text" value={editingPostClub} onChange={(e) => setEditingPostClub(e.target.value)} className="rounded-lg border border-[#d6c7aa] px-3 py-1.5 text-xs" />
-                          <input type="text" value={editingPostDate} onChange={(e) => setEditingPostDate(e.target.value)} className="rounded-lg border border-[#d6c7aa] px-3 py-1.5 text-xs" />
-                        </div>
-                        <textarea rows={2} value={editingPostContent} onChange={(e) => setEditingPostContent(e.target.value)} className="w-full rounded-lg border border-[#d6c7aa] px-3 py-1.5 text-xs" />
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => handleSavePost(post.id)} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f3d18a]">Guardar</button>
-                          <button type="button" onClick={() => setEditingPostId('')} className="rounded-full border px-3 py-1 text-xs">Cancelar</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <p className="text-sm font-bold">{post.club_name || post.author_name} · {post.activity_type}</p>
-                        <p className="text-xs opacity-80">{post.content}</p>
-                        <div className="mt-2 flex gap-2">
-                          <button type="button" onClick={() => startEditPost(post)} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f7f2e7]">Editar</button>
-                          <button type="button" onClick={() => handleDeletePost(post.id)} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Borrar</button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {adminSection === 'encuentros' && (
-              <div className="space-y-2.5">
-                {requests.map((req) => (
-                  <div key={req.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
-                    {editingReqId === req.id ? (
-                      <div className="space-y-2">
-                        <div className="grid gap-2 sm:grid-cols-3">
-                          <select value={editingReqStatus} onChange={(e) => setEditingReqStatus(e.target.value)} className="rounded-lg border border-[#d6c7aa] px-2 py-1.5 text-xs">
-                            {REQUEST_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                          <input type="date" value={editingReqDate} onChange={(e) => setEditingReqDate(e.target.value)} className="rounded-lg border border-[#d6c7aa] px-2 py-1.5 text-xs" />
-                          <input type="time" value={editingReqTime} onChange={(e) => setEditingReqTime(e.target.value)} className="rounded-lg border border-[#d6c7aa] px-2 py-1.5 text-xs" />
-                        </div>
-                        <input type="text" value={editingReqPlace} onChange={(e) => setEditingReqPlace(e.target.value)} placeholder="Lugar" className="w-full rounded-lg border border-[#d6c7aa] px-3 py-1.5 text-xs" />
-                        <input type="text" value={editingReqMessage} onChange={(e) => setEditingReqMessage(e.target.value)} placeholder="Mensaje" className="w-full rounded-lg border border-[#d6c7aa] px-3 py-1.5 text-xs" />
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => handleSaveRequest(req.id)} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f3d18a]">Guardar</button>
-                          <button type="button" onClick={() => setEditingReqId('')} className="rounded-full border px-3 py-1 text-xs">Cancelar</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <p className="text-sm font-bold">{req.requester_name} → {req.target_name} · {req.status || 'Pendiente'}</p>
-                        <p className="text-xs opacity-80">{req.discipline} · {req.agreed_date || '—'} · {req.agreed_time || '—'} · {req.agreed_place || req.zone_note || 'CDMX'}</p>
-                        <div className="mt-2 flex gap-2">
-                          <button type="button" onClick={() => startEditRequest(req)} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f7f2e7]">Editar</button>
-                          <button type="button" onClick={() => handleDeleteRequest(req.id)} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Borrar</button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
             )}
           </section>
         )}
@@ -1203,13 +907,9 @@ export default function App() {
               canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
               isMine={Boolean(sessionUser && selectedProfile.user_id === sessionUser.id)}
               onSparrow={(p) => { setSelectedProfile(null); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
-              onShare={async (p) => {
-                await navigator.clipboard?.writeText(getCardShareUrl(p.id));
-                setCopiedId(p.id);
-                setTimeout(() => setCopiedId(''), 2000);
-              }}
+              onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
               onEdit={handleStartEdit}
-              onDelete={handleDeleteProfile}
+              onDelete={async (p) => { if (!window.confirm('¿Borrar?')) return; await supabase.from('profiles').delete().eq('id', p.id); setSelectedProfile(null); await loadAll(); }}
               copiedId={copiedId}
             />
           </div>
