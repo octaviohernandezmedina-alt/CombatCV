@@ -80,6 +80,8 @@ const THEME_STORAGE_KEY = 'combatcv_ui_theme_v1';
 const COOKIE_STORAGE_KEY = 'combatcv_cookie_prefs_v1';
 const CARD_MODES_STORAGE_KEY = 'combatcv_card_modes_v1';
 const AVAILABILITY_STORAGE_KEY = 'combatcv_availability_v1';
+const BLOCKED_PROFILES_STORAGE_KEY = 'combatcv_blocked_profiles_v1';
+const REPORTS_STORAGE_KEY = 'combatcv_safety_reports_v1';
 const POST_DRAFT_STORAGE_KEY = 'combatcv_post_draft_v1';
 const PROFILE_DRAFT_STORAGE_KEY = 'combatcv_profile_draft_v1';
 
@@ -165,6 +167,26 @@ function loadAvailabilityMap() {
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
+  }
+}
+
+function loadBlockedIds() {
+  try {
+    const raw = localStorage.getItem(BLOCKED_PROFILES_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadReports() {
+  try {
+    const raw = localStorage.getItem(REPORTS_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
   }
 }
 
@@ -399,8 +421,11 @@ function CombatPosterCard({
   isMine = false,
   cardMode = 'Competidor',
   availabilityId = 'open',
+  reportedId = '',
   onChangeMode,
   onChangeAvailability,
+  onBlock,
+  onReport,
   onSparrow,
   onShare,
   onEdit,
@@ -492,6 +517,11 @@ function CombatPosterCard({
         <h3 className="text-xl font-black">{profile.full_name}</h3>
         <p className="mt-0.5 text-xs text-[#6f6758]">{codeTag} · {profileDisciplines.join(' · ') || profile.primary_discipline}</p>
         {profile.gym_name && <p className="mt-1.5 text-xs font-bold">Gimnasio: {profile.gym_name}</p>}
+        {isClubProfile(profile) && (
+          <p className="mt-1.5 rounded-xl border border-[#c6a769]/60 bg-white px-3 py-1.5 text-[11px] font-bold text-[#8d7443]">
+            Escaparate de club · Sede: {locationLabel} · {postsCount} convocatorias activas
+          </p>
+        )}
         {profile.bio && profile.bio !== PENDING_BIO_DEFAULT && <p className="mt-2 rounded-xl border border-[#e3d7be] bg-[#fbf8f1] px-3 py-2 text-xs text-[#3a352c]">{profile.bio}</p>}
       </div>
       <div className="mt-3.5 space-y-2">
@@ -505,6 +535,20 @@ function CombatPosterCard({
           )}
           <button type="button" onClick={() => onShare(profile)} className="rounded-full border border-[#161513]/25 bg-white px-3 py-2.5 text-xs font-extrabold uppercase text-[#161513]">{copiedId === profile.id ? 'Copiada' : 'Compartir'}</button>
         </div>
+        {!isMine && (onBlock || onReport) && (
+          <div className="grid grid-cols-2 gap-2">
+            {onReport && (
+              <button type="button" onClick={() => onReport(profile)} className="rounded-full border border-[#c6a769] bg-white px-3 py-1.5 text-[11px] font-bold text-[#8d7443]">
+                {reportedId === profile.id ? 'Reportado' : 'Reportar'}
+              </button>
+            )}
+            {onBlock && (
+              <button type="button" onClick={() => onBlock(profile)} className="rounded-full border border-rose-700/25 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-700">
+                Bloquear
+              </button>
+            )}
+          </div>
+        )}
         {canManage && (
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => onEdit(profile)} className="rounded-full border border-[#161513]/20 bg-[#efe7d6] px-3 py-2 text-xs font-bold">Editar</button>
@@ -570,6 +614,10 @@ export default function App() {
   const [themeSavedNotice, setThemeSavedNotice] = useState('');
   const [cardModes, setCardModes] = useState(loadCardModes);
   const [availabilityMap, setAvailabilityMap] = useState(loadAvailabilityMap);
+  const [blockedIds, setBlockedIds] = useState(loadBlockedIds);
+  const [reports, setReports] = useState(loadReports);
+  const [reportedId, setReportedId] = useState('');
+  const [safetyNotice, setSafetyNotice] = useState('');
   const [showRanking, setShowRanking] = useState(false);
 
   const [legalModal, setLegalModal] = useState('');
@@ -769,9 +817,48 @@ export default function App() {
     } catch {}
   }
 
+  function handleBlockProfile(profile) {
+    if (!profile || isOwnProfile(profile)) return;
+    if (!window.confirm(`Ocultar a ${profile.full_name} de tu Comunidad y Mapa?`)) return;
+    const next = Array.from(new Set([...blockedIds, profile.id]));
+    setBlockedIds(next);
+    try {
+      localStorage.setItem(BLOCKED_PROFILES_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+    setSafetyNotice(`Ocultaste a ${profile.full_name}.`);
+    closeProfileModal();
+  }
+
+  function handleReportProfile(profile) {
+    if (!profile || isOwnProfile(profile)) return;
+    const entry = {
+      id: `${Date.now()}`,
+      profileId: profile.id,
+      profileName: profile.full_name,
+      reporter: sessionUser?.email || 'anónimo',
+      createdAt: new Date().toISOString(),
+    };
+    const next = [entry, ...reports];
+    setReports(next);
+    try {
+      localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+    setReportedId(profile.id);
+    setSafetyNotice(`Reporte guardado para ${profile.full_name}.`);
+    setTimeout(() => setReportedId(''), 2500);
+  }
+
+  function handleClearBlocked() {
+    setBlockedIds([]);
+    try {
+      localStorage.removeItem(BLOCKED_PROFILES_STORAGE_KEY);
+    } catch {}
+    setSafetyNotice('Lista de bloqueados restablecida.');
+  }
+
   const availableTargets = useMemo(
-    () => profiles.filter((p) => p.approval_status === 'approved' && !isOwnProfile(p)),
-    [profiles, sessionUser, myProfile, myEmail]
+    () => profiles.filter((p) => p.approval_status === 'approved' && !isOwnProfile(p) && !blockedIds.includes(p.id)),
+    [profiles, sessionUser, myProfile, myEmail, blockedIds]
   );
 
   const activeFont = FONT_OPTIONS.find((f) => f.id === uiTheme.fontId)?.css || FONT_OPTIONS[0].css;
@@ -783,12 +870,13 @@ export default function App() {
         ? profiles
         : profiles.filter(
             (p) =>
-              p.approval_status === 'approved' ||
-              (sessionUser &&
-                (p.user_id === sessionUser.id ||
-                  (p.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase()))
+              !blockedIds.includes(p.id) &&
+              (p.approval_status === 'approved' ||
+                (sessionUser &&
+                  (p.user_id === sessionUser.id ||
+                    (p.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase())))
           ),
-    [profiles, isAdmin, sessionUser]
+    [profiles, isAdmin, sessionUser, blockedIds]
   );
 
   const clubsCount = useMemo(
@@ -1208,6 +1296,13 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 pt-4">
+        {safetyNotice && (
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-[#d6c29a] bg-[#fbf8f1] px-4 py-2 text-xs font-bold text-[#161513]">
+            <span>{safetyNotice}</span>
+            <button type="button" onClick={() => setSafetyNotice('')} className="text-[11px] font-extrabold text-[#8d7443]">Cerrar</button>
+          </div>
+        )}
+
         {activeTab === 'Inicio' && (
           <section style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-3xl border border-[#e0d4bc] p-6">
             <p style={{ color: uiTheme.accentColor }} className="text-[10px] font-extrabold uppercase tracking-[0.2em]">{uiCopy.heroEyebrow}</p>
@@ -1354,17 +1449,24 @@ export default function App() {
                     Constancia
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRegisterAccountType('club');
-                    setRole('Gimnasio / Dojo');
-                    setActiveTab('Mi carta');
-                  }}
-                  className="font-extrabold text-[#8d7443] underline underline-offset-2"
-                >
-                  + Registrar club
-                </button>
+                <div className="flex items-center gap-3">
+                  {blockedIds.length > 0 && (
+                    <button type="button" onClick={handleClearBlocked} className="font-bold text-rose-700 underline underline-offset-2">
+                      Mostrar bloqueados ({blockedIds.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegisterAccountType('club');
+                      setRole('Gimnasio / Dojo');
+                      setActiveTab('Mi carta');
+                    }}
+                    className="font-extrabold text-[#8d7443] underline underline-offset-2"
+                  >
+                    + Registrar club
+                  </button>
+                </div>
               </div>
             )}
             {activeTab === 'Mapa' ? (
@@ -1622,12 +1724,26 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-black uppercase">Admin Total</h2>
               <div className="flex flex-wrap gap-1.5">
-                {[['perfiles', 'Perfiles'], ['diseno', 'Colores y letras'], ['textos', 'Palabras'], ['tablero', 'Tablero'], ['encuentros', 'Encuentros']].map(([id, label]) => (
+                {[['perfiles', 'Perfiles'], ['diseno', 'Colores y letras'], ['textos', 'Palabras'], ['tablero', 'Tablero'], ['encuentros', 'Encuentros'], ['reportes', `Reportes (${reports.length})`]].map(([id, label]) => (
                   <button key={id} type="button" onClick={() => setAdminSection(id)} className={`rounded-full px-3 py-1 text-xs font-bold ${adminSection === id ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#e0d4bc] bg-white text-[#161513]'}`}>{label}</button>
                 ))}
               </div>
             </div>
             {adminNotice && <p className="text-xs font-bold text-[#8d7443]">{adminNotice}</p>}
+            {adminSection === 'reportes' && (
+              <div className="space-y-2.5">
+                {reports.length === 0 ? (
+                  <p className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-xs text-[#6f6758]">No hay reportes locales registrados.</p>
+                ) : (
+                  reports.map((rep) => (
+                    <div key={rep.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
+                      <p className="text-sm font-bold">{rep.profileName}</p>
+                      <p className="text-xs opacity-75">Reportado por: {rep.reporter} · {new Date(rep.createdAt).toLocaleString()}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
             {adminSection === 'diseno' && (
               <form
                 onSubmit={async (e) => {
@@ -1916,8 +2032,11 @@ export default function App() {
                 isMine={isOwnProfile(selectedProfile)}
                 cardMode={cardModes[selectedProfile.id] || 'Competidor'}
                 availabilityId={availabilityMap[selectedProfile.id] || 'open'}
+                reportedId={reportedId}
                 onChangeMode={handleChangeCardMode}
                 onChangeAvailability={handleChangeAvailability}
+                onBlock={handleBlockProfile}
+                onReport={handleReportProfile}
                 onSparrow={(p) => { closeProfileModal(); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
                 onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
                 onEdit={handleStartEdit}
