@@ -34,6 +34,7 @@ const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
 const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
+const COOKIE_PREFS_KEY = 'combatcv_cookie_prefs_v1';
 
 const DEFAULT_UI_COPY = {
   heroEyebrow: 'Red interclubes',
@@ -42,6 +43,13 @@ const DEFAULT_UI_COPY = {
     'Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.',
   pendingBannerText:
     'Tu perfil ha sido creado, ahora espera a que un administrador te valide.',
+};
+
+const DEFAULT_COOKIE_PREFS = {
+  essential: true,
+  functional: true,
+  analytics: false,
+  updatedAt: '',
 };
 
 const BASE_TABS = [
@@ -59,6 +67,16 @@ function loadSavedCopy() {
     return { ...DEFAULT_UI_COPY, ...JSON.parse(raw) };
   } catch {
     return DEFAULT_UI_COPY;
+  }
+}
+
+function loadCookiePrefs() {
+  try {
+    const raw = localStorage.getItem(COOKIE_PREFS_KEY);
+    if (!raw) return DEFAULT_COOKIE_PREFS;
+    return { ...DEFAULT_COOKIE_PREFS, ...JSON.parse(raw), essential: true };
+  } catch {
+    return DEFAULT_COOKIE_PREFS;
   }
 }
 
@@ -403,9 +421,10 @@ export default function App() {
 
   const [uiCopy, setUiCopy] = useState(loadSavedCopy);
   const [copySavedNotice, setCopySavedNotice] = useState('');
+  const [legalModal, setLegalModal] = useState('');
+  const [cookiePrefs, setCookiePrefs] = useState(loadCookiePrefs);
 
   const [adminEmails, setAdminEmails] = useState([ADMIN_EMAIL.toLowerCase()]);
-  const [adminUserIds, setAdminUserIds] = useState([]);
 
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
@@ -481,15 +500,9 @@ export default function App() {
   const [requestError, setRequestError] = useState('');
   const [paintTick, setPaintTick] = useState(0);
 
-  const isAdmin = useMemo(() => {
-    if (!sessionUser) return false;
-    const emailMatch =
-      Boolean(sessionUser.email) &&
-      adminEmails.includes(sessionUser.email.toLowerCase());
-    const idMatch =
-      Boolean(sessionUser.id) && adminUserIds.includes(sessionUser.id);
-    return emailMatch || idMatch;
-  }, [sessionUser, adminEmails, adminUserIds]);
+  const isAdmin =
+    Boolean(sessionUser?.email) &&
+    adminEmails.includes(sessionUser.email.toLowerCase());
 
   const tabs = useMemo(() => {
     if (!isAdmin) return BASE_TABS;
@@ -506,11 +519,7 @@ export default function App() {
 
   const senderDisplayName = useMemo(() => {
     if (!sessionUser) return '';
-    return (
-      myProfile?.full_name ||
-      sessionUser.email ||
-      'Socio CombatCV'
-    ).trim();
+    return (myProfile?.full_name || sessionUser.email || 'Socio CombatCV').trim();
   }, [sessionUser, myProfile]);
 
   const availableTargets = useMemo(
@@ -557,6 +566,22 @@ export default function App() {
     };
   }, [profiles, posts, requests]);
 
+  function saveCookiePrefs(nextPrefs) {
+    const normalized = {
+      essential: true,
+      functional: Boolean(nextPrefs.functional),
+      analytics: Boolean(nextPrefs.analytics),
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+    setCookiePrefs(normalized);
+    try {
+      localStorage.setItem(COOKIE_PREFS_KEY, JSON.stringify(normalized));
+    } catch {
+      // ignore
+    }
+    setLegalModal('');
+  }
+
   function toggleDiscipline(discipline) {
     setSelectedDisciplines((prev) => {
       const exists = prev.includes(discipline);
@@ -599,65 +624,39 @@ export default function App() {
     }
 
     setBusyActionId(`grant-${profile.id}`);
-    const payload = profile.user_id
-      ? { email: clean, user_id: profile.user_id }
-      : { email: clean };
-
-    let { error } = await supabase
+    const { error } = await supabase
       .from('admin_users')
-      .upsert(payload, { onConflict: 'email' });
-
-    if (error && profile.user_id) {
-      const fallback = await supabase
-        .from('admin_users')
-        .upsert({ email: clean }, { onConflict: 'email' });
-      error = fallback.error;
-    }
-
+      .upsert({ email: clean }, { onConflict: 'email' });
     setBusyActionId('');
     if (error) {
       setAdminNotice(`Error al asignar admin: ${error.message}`);
       return;
     }
     setAdminNotice(
-      `${profile.full_name} (${clean}) ahora es administrador. Pídele cerrar sesión y volver a entrar si ya tenía la app abierta.`
+      `${profile.full_name} (${clean}) ahora es administrador. Pídele cerrar sesión y volver a entrar.`
     );
     await loadAll();
   }
 
-  async function handleRevokeAdmin(profileOrEmail) {
-    const isObj = typeof profileOrEmail === 'object' && profileOrEmail !== null;
-    const clean = (
-      isObj ? profileOrEmail.email || '' : profileOrEmail || ''
-    )
-      .trim()
-      .toLowerCase();
-    const uid = isObj ? profileOrEmail.user_id : '';
+  async function handleRevokeAdmin(emailInput) {
+    const clean = (emailInput || '').trim().toLowerCase();
     setAdminNotice('');
-    if (!isAdmin || (!clean && !uid)) return;
+    if (!isAdmin || !clean) return;
     if (clean === ADMIN_EMAIL.toLowerCase()) {
       setAdminNotice('No puedes quitar el admin principal.');
       return;
     }
-    setBusyActionId(`revoke-${clean || uid}`);
-    let error = null;
-    if (clean) {
-      const res = await supabase.from('admin_users').delete().eq('email', clean);
-      error = res.error;
-    }
-    if (!error && uid) {
-      const res = await supabase
-        .from('admin_users')
-        .delete()
-        .eq('user_id', uid);
-      error = res.error;
-    }
+    setBusyActionId(`revoke-${clean}`);
+    const { error } = await supabase
+      .from('admin_users')
+      .delete()
+      .eq('email', clean);
     setBusyActionId('');
     if (error) {
       setAdminNotice(`Error al quitar admin: ${error.message}`);
       return;
     }
-    setAdminNotice(`Se quitó el rol de admin a ${clean || uid}.`);
+    setAdminNotice(`Se quitó el rol de admin a ${clean}.`);
     await loadAll();
   }
 
@@ -732,20 +731,19 @@ export default function App() {
           .select('value')
           .eq('key', 'ui_copy')
           .maybeSingle(),
-        supabase.from('admin_users').select('*'),
+        supabase.from('admin_users').select('email'),
         supabase
           .from('activity_reactions')
           .select('id, post_id, user_id, reaction_type'),
       ]);
 
     if (!adminsRes.error) {
-      const rows = adminsRes.data || [];
-      const emails = rows.map((r) => String(r.email || '').toLowerCase());
-      const ids = rows.map((r) => r.user_id).filter(Boolean);
-      setAdminEmails(
-        Array.from(new Set([ADMIN_EMAIL.toLowerCase(), ...emails.filter(Boolean)]))
+      const list = (adminsRes.data || []).map((r) =>
+        String(r.email || '').toLowerCase()
       );
-      setAdminUserIds(Array.from(new Set(ids)));
+      setAdminEmails(
+        Array.from(new Set([ADMIN_EMAIL.toLowerCase(), ...list.filter(Boolean)]))
+      );
     }
 
     if (!reactRes.error) {
@@ -2721,8 +2719,7 @@ export default function App() {
                 const discs = getProfileDisciplines(p);
                 const cleanEmail = (p.email || '').trim().toLowerCase();
                 const isProfileAdmin =
-                  (cleanEmail && adminEmails.includes(cleanEmail)) ||
-                  (p.user_id && adminUserIds.includes(p.user_id));
+                  cleanEmail && adminEmails.includes(cleanEmail);
                 const isPrimaryAdmin =
                   cleanEmail === ADMIN_EMAIL.toLowerCase();
 
@@ -2796,7 +2793,7 @@ export default function App() {
                           disabled={busyActionId === p.id}
                           onClick={() =>
                             isProfileAdmin
-                              ? handleRevokeAdmin(p)
+                              ? handleRevokeAdmin(cleanEmail)
                               : handleGrantAdminForProfile(p)
                           }
                           className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-bold text-[#161513]"
@@ -2811,7 +2808,171 @@ export default function App() {
             </div>
           </section>
         )}
+
+        {/* Pie legal ultra discreto (estilo Durga) */}
+        <footer className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-2 text-[10px] text-[#7a7263]/80">
+          <span>© {new Date().getFullYear()} CombatCV · CDMX</span>
+          <button
+            type="button"
+            onClick={() => setLegalModal('privacy')}
+            className="underline decoration-[#d6c7aa] underline-offset-2 hover:text-[#161513]"
+          >
+            Aviso de privacidad
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegalModal('cookies')}
+            className="underline decoration-[#d6c7aa] underline-offset-2 hover:text-[#161513]"
+          >
+            Aviso de cookies
+          </button>
+          <button
+            type="button"
+            onClick={() => setLegalModal('prefs')}
+            className="underline decoration-[#d6c7aa] underline-offset-2 hover:text-[#161513]"
+          >
+            Preferencias de cookies
+          </button>
+        </footer>
       </main>
+
+      {legalModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          onClick={() => setLegalModal('')}
+        >
+          <div
+            className="max-h-[82vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-5 text-xs text-[#3a352c] shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#e0d4bc] pb-2.5">
+              <h3 className="text-sm font-black text-[#161513]">
+                {legalModal === 'privacy'
+                  ? 'Aviso de privacidad'
+                  : legalModal === 'cookies'
+                  ? 'Aviso de cookies'
+                  : 'Preferencias de cookies'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setLegalModal('')}
+                className="rounded-full bg-[#161513] px-3 py-1 text-[10px] font-bold text-[#f3d18a]"
+              >
+                Cerrar
+              </button>
+            </div>
+
+            {legalModal === 'privacy' && (
+              <div className="mt-3 space-y-2 leading-relaxed">
+                <p>
+                  <strong>Responsable:</strong> CombatCV (red interclubes CDMX) · Contacto:{' '}
+                  {ADMIN_EMAIL}.
+                </p>
+                <p>
+                  <strong>Datos recabados:</strong> correo de acceso, datos de carta deportiva
+                  (nombre, disciplina, récord, gimnasio y foto opcional), convocatorias y
+                  solicitudes privadas de entrenamiento.
+                </p>
+                <p>
+                  <strong>Finalidad:</strong> validar perfiles, publicar convocatorias,
+                  compartir cartas y coordinar invitaciones entre socios.
+                </p>
+                <p>
+                  <strong>Derechos ARCO:</strong> puedes solicitar acceso, rectificación,
+                  cancelación o eliminación de tu cuenta y carta escribiendo a {ADMIN_EMAIL}.
+                </p>
+              </div>
+            )}
+
+            {legalModal === 'cookies' && (
+              <div className="mt-3 space-y-2 leading-relaxed">
+                <p>
+                  CombatCV utiliza almacenamiento local y cookies técnicas estrictamente
+                  necesarias para mantener tu sesión activa, recordar tus preferencias y
+                  cargar la configuración de portada.
+                </p>
+                <p>
+                  No vendemos datos ni usamos publicidad intrusiva. Puedes ajustar las
+                  categorías opcionales en <strong>Preferencias de cookies</strong>.
+                </p>
+              </div>
+            )}
+
+            {legalModal === 'prefs' && (
+              <div className="mt-3 space-y-3">
+                <label className="flex items-start justify-between gap-3 rounded-xl border border-[#e0d4bc] bg-white p-3">
+                  <div>
+                    <p className="font-bold text-[#161513]">Esenciales (siempre activas)</p>
+                    <p className="text-[11px] text-[#6f6758]">
+                      Sesión de autenticación, seguridad y funcionamiento básico.
+                    </p>
+                  </div>
+                  <input type="checkbox" checked disabled className="mt-1" />
+                </label>
+
+                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[#e0d4bc] bg-white p-3">
+                  <div>
+                    <p className="font-bold text-[#161513]">Funcionales</p>
+                    <p className="text-[11px] text-[#6f6758]">
+                      Respaldo local de textos de portada y ajustes de interfaz.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={cookiePrefs.functional}
+                    onChange={(e) =>
+                      setCookiePrefs((prev) => ({
+                        ...prev,
+                        functional: e.target.checked,
+                      }))
+                    }
+                    className="mt-1"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-[#e0d4bc] bg-white p-3">
+                  <div>
+                    <p className="font-bold text-[#161513]">Métricas internas</p>
+                    <p className="text-[11px] text-[#6f6758]">
+                      Conteos agregados de uso dentro de la comunidad.
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={cookiePrefs.analytics}
+                    onChange={(e) =>
+                      setCookiePrefs((prev) => ({
+                        ...prev,
+                        analytics: e.target.checked,
+                      }))
+                    }
+                    className="mt-1"
+                  />
+                </label>
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      saveCookiePrefs({ functional: false, analytics: false })
+                    }
+                    className="rounded-full border border-[#d6c7aa] bg-white px-3.5 py-2 text-[11px] font-bold"
+                  >
+                    Solo esenciales
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveCookiePrefs(cookiePrefs)}
+                    className="rounded-full bg-[#161513] px-4 py-2 text-[11px] font-extrabold text-[#f3d18a]"
+                  >
+                    Guardar preferencias
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {selectedProfile && (
         <div
