@@ -387,6 +387,7 @@ export default function App() {
   const [inboxMode, setInboxMode] = useState('received');
   const [statusFilter, setStatusFilter] = useState('Todas');
   const [adminFilter, setAdminFilter] = useState('all');
+  const [adminSearch, setAdminSearch] = useState('');
   const [adminNotice, setAdminNotice] = useState('');
   const [busyActionId, setBusyActionId] = useState('');
 
@@ -535,12 +536,24 @@ export default function App() {
     return posts.filter((p) => p.activity_type === postFilterType);
   }, [posts, postFilterType]);
 
+  const noPhotoCount = useMemo(
+    () => profiles.filter((p) => !(p.photo_url || '').trim()).length,
+    [profiles]
+  );
+
   const adminFilteredProfiles = useMemo(() => {
-    if (adminFilter === 'all') return profiles;
-    return profiles.filter(
-      (p) => (p.approval_status || 'pending') === adminFilter
-    );
-  }, [profiles, adminFilter]);
+    const q = adminSearch.trim().toLowerCase();
+    return profiles.filter((p) => {
+      const status = p.approval_status || 'pending';
+      const okFilter =
+        adminFilter === 'all' ||
+        (adminFilter === 'no_photo'
+          ? !(p.photo_url || '').trim()
+          : status === adminFilter);
+      const text = `${p.full_name || ''} ${p.nickname || ''} ${p.gym_name || ''} ${p.primary_discipline || ''}`.toLowerCase();
+      return okFilter && (!q || text.includes(q));
+    });
+  }, [profiles, adminFilter, adminSearch]);
 
   const pendingCount = useMemo(
     () =>
@@ -1926,20 +1939,29 @@ export default function App() {
           <section className="space-y-3.5 rounded-2xl border border-[#c6a769] bg-[#fbf8f1] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-black uppercase">Admin General</h2>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-[#6f6758]">
-                  {pendingCount} pend. · {profiles.length} total
-                </span>
-                <select
-                  value={adminFilter}
-                  onChange={(e) => setAdminFilter(e.target.value)}
-                  className="rounded-xl border border-[#d6c7aa] bg-white px-2.5 py-1.5 text-xs font-bold"
-                >
-                  <option value="all">Todas</option>
-                  <option value="pending">Pendientes</option>
-                  <option value="approved">Aprobadas</option>
-                </select>
-              </div>
+              <span className="text-xs text-[#6f6758]">
+                {pendingCount} pend. · {noPhotoCount} sin foto · {profiles.length} total
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+                placeholder="Buscar socio, apodo o gym..."
+                className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-1.5 text-xs"
+              />
+              <select
+                value={adminFilter}
+                onChange={(e) => setAdminFilter(e.target.value)}
+                className="rounded-xl border border-[#d6c7aa] bg-white px-2.5 py-1.5 text-xs font-bold"
+              >
+                <option value="all">Todas</option>
+                <option value="pending">Pendientes</option>
+                <option value="approved">Aprobadas</option>
+                <option value="rejected">Rechazadas</option>
+                <option value="no_photo">Sin foto ({noPhotoCount})</option>
+              </select>
             </div>
             {adminNotice && (
               <p className="text-xs font-bold text-[#8d7443]">{adminNotice}</p>
@@ -1947,13 +1969,21 @@ export default function App() {
             <div className="space-y-2.5">
               {adminFilteredProfiles.map((p) => {
                 const isApproved = p.approval_status === 'approved';
+                const hasPhoto = Boolean((p.photo_url || '').trim());
                 return (
                   <div
                     key={p.id}
                     className="rounded-xl border border-[#e0d4bc] bg-white p-3.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-bold">{p.full_name}</p>
+                      <p className="truncate text-sm font-bold">
+                        {p.full_name}
+                        {!hasPhoto && (
+                          <span className="ml-2 rounded-full bg-[#f7f2e7] px-2 py-0.5 text-[10px] text-[#8d7443]">
+                            Sin foto
+                          </span>
+                        )}
+                      </p>
                       <span className="shrink-0 rounded-full bg-[#161513] px-2 py-0.5 text-[10px] uppercase text-[#f3d18a]">
                         {p.approval_status || 'pending'}
                       </span>
