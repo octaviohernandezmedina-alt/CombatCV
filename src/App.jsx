@@ -560,18 +560,30 @@ export default function App() {
     return Boolean(myProfile && post.profile_id === myProfile.id);
   }
 
-  async function handleGrantAdmin(emailInput) {
-    const clean = (emailInput || '').trim().toLowerCase();
+  async function handleGrantAdminForProfile(profile) {
     setAdminNotice('');
     if (!isAdmin) {
       setAdminNotice('Solo un administrador puede asignar roles.');
       return;
     }
+
+    let clean = (profile.email || '').trim().toLowerCase();
     if (!clean || !clean.includes('@')) {
-      setAdminNotice('Este perfil no tiene correo guardado.');
-      return;
+      const typed = window.prompt(
+        `Escribe el correo de inicio de sesión para hacer admin a ${profile.full_name}:`
+      );
+      clean = (typed || '').trim().toLowerCase();
+      if (!clean || !clean.includes('@')) {
+        setAdminNotice('Correo inválido. No se asignó el rol.');
+        return;
+      }
+      await supabase
+        .from('profiles')
+        .update({ email: clean })
+        .eq('id', profile.id);
     }
-    setBusyActionId(`grant-${clean}`);
+
+    setBusyActionId(`grant-${profile.id}`);
     const { error } = await supabase
       .from('admin_users')
       .upsert({ email: clean }, { onConflict: 'email' });
@@ -580,14 +592,14 @@ export default function App() {
       setAdminNotice(`Error al asignar admin: ${error.message}`);
       return;
     }
-    setAdminNotice(`${clean} ahora es administrador.`);
+    setAdminNotice(`${profile.full_name} (${clean}) ahora es administrador.`);
     await loadAll();
   }
 
   async function handleRevokeAdmin(emailInput) {
     const clean = (emailInput || '').trim().toLowerCase();
     setAdminNotice('');
-    if (!isAdmin) return;
+    if (!isAdmin || !clean) return;
     if (clean === ADMIN_EMAIL.toLowerCase()) {
       setAdminNotice('No puedes quitar el admin principal.');
       return;
@@ -2733,14 +2745,14 @@ export default function App() {
                       >
                         Eliminar
                       </button>
-                      {cleanEmail && !isPrimaryAdmin && (
+                      {!isPrimaryAdmin && (
                         <button
                           type="button"
                           disabled={busyActionId === p.id}
                           onClick={() =>
                             isProfileAdmin
                               ? handleRevokeAdmin(cleanEmail)
-                              : handleGrantAdmin(cleanEmail)
+                              : handleGrantAdminForProfile(p)
                           }
                           className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-bold text-[#161513]"
                         >
