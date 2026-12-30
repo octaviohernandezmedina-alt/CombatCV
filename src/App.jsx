@@ -71,6 +71,7 @@ const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
 const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
 const THEME_STORAGE_KEY = 'combatcv_ui_theme_v1';
+const COOKIE_STORAGE_KEY = 'combatcv_cookie_prefs_v1';
 
 const DEFAULT_UI_COPY = {
   brandName: 'CombatCV',
@@ -103,6 +104,12 @@ const DEFAULT_UI_THEME = {
   fontId: 'sans',
 };
 
+const DEFAULT_COOKIE_PREFS = {
+  essential: true,
+  preferences: true,
+  analytics: false,
+};
+
 function loadSavedCopy() {
   try {
     const raw = localStorage.getItem(COPY_STORAGE_KEY);
@@ -120,6 +127,16 @@ function loadSavedTheme() {
     return { ...DEFAULT_UI_THEME, ...JSON.parse(raw) };
   } catch {
     return DEFAULT_UI_THEME;
+  }
+}
+
+function loadCookiePrefs() {
+  try {
+    const raw = localStorage.getItem(COOKIE_STORAGE_KEY);
+    if (!raw) return DEFAULT_COOKIE_PREFS;
+    return { ...DEFAULT_COOKIE_PREFS, ...JSON.parse(raw), essential: true };
+  } catch {
+    return DEFAULT_COOKIE_PREFS;
   }
 }
 
@@ -376,6 +393,9 @@ export default function App() {
   const [uiTheme, setUiTheme] = useState(loadSavedTheme);
   const [themeSavedNotice, setThemeSavedNotice] = useState('');
 
+  const [legalModal, setLegalModal] = useState('');
+  const [cookiePrefs, setCookiePrefs] = useState(loadCookiePrefs);
+
   const [adminEmails, setAdminEmails] = useState([ADMIN_EMAIL.toLowerCase()]);
   const [profiles, setProfiles] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -527,6 +547,17 @@ export default function App() {
     const base = inboxMode === 'received' ? receivedRequests : sentRequests;
     return statusFilter === 'Todas' ? base : base.filter((r) => (r.status || 'Pendiente') === statusFilter);
   }, [inboxMode, receivedRequests, sentRequests, statusFilter]);
+
+  function saveCookiePrefs(nextPrefs) {
+    const clean = { ...DEFAULT_COOKIE_PREFS, ...nextPrefs, essential: true };
+    setCookiePrefs(clean);
+    try {
+      localStorage.setItem(COOKIE_STORAGE_KEY, JSON.stringify(clean));
+    } catch {
+      // Ignorar si el navegador bloquea almacenamiento local
+    }
+    setLegalModal('');
+  }
 
   async function loadAll() {
     const [pRes, postRes, reqRes, settingsRes, adminsRes, reactRes] = await Promise.all([
@@ -1183,86 +1214,4 @@ export default function App() {
             )}
             {adminSection === 'tablero' && (
               <div className="space-y-2.5">
-                {posts.map((post) => (
-                  <div key={post.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
-                    <p className="text-sm font-bold">{post.club_name || post.author_name} · {post.activity_type}</p>
-                    <p className="text-xs opacity-80">{post.content}</p>
-                    <div className="mt-2 flex gap-2">
-                      <button type="button" onClick={() => { setEditingPostId(post.id); setEditingPostClub(post.club_name || post.author_name || ''); setEditingPostDate(post.event_date || ''); setEditingPostContent(post.content || ''); setActiveTab('Tablero'); }} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f7f2e7]">Editar</button>
-                      <button type="button" onClick={() => handleDeletePost(post.id)} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Borrar</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {adminSection === 'encuentros' && (
-              <div className="space-y-2.5">
-                {requests.map((req) => (
-                  <div key={req.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
-                    {editingReqId === req.id ? (
-                      <div className="space-y-2">
-                        <div className="grid gap-2 sm:grid-cols-3">
-                          <select value={editingReqStatus} onChange={(e) => setEditingReqStatus(e.target.value)} className="rounded-lg border px-2 py-1.5 text-xs">
-                            {REQUEST_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                          <input type="date" value={editingReqDate} onChange={(e) => setEditingReqDate(e.target.value)} className="rounded-lg border px-2 py-1.5 text-xs" />
-                          <input type="time" value={editingReqTime} onChange={(e) => setEditingReqTime(e.target.value)} className="rounded-lg border px-2 py-1.5 text-xs" />
-                        </div>
-                        <input type="text" value={editingReqPlace} onChange={(e) => setEditingReqPlace(e.target.value)} placeholder="Lugar" className="w-full rounded-lg border px-3 py-1.5 text-xs" />
-                        <input type="text" value={editingReqMessage} onChange={(e) => setEditingReqMessage(e.target.value)} placeholder="Mensaje" className="w-full rounded-lg border px-3 py-1.5 text-xs" />
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => handleSaveEditRequest(req.id)} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f3d18a]">Guardar</button>
-                          <button type="button" onClick={() => setEditingReqId('')} className="rounded-full border px-3 py-1 text-xs">Cancelar</button>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <p className="text-sm font-bold">{req.requester_name} → {req.target_name} · {req.status || 'Pendiente'}</p>
-                        <p className="text-xs opacity-80">{req.discipline} · {req.agreed_date || '—'} · {req.agreed_time || '—'} · {req.agreed_place || req.zone_note || 'CDMX'}</p>
-                        <div className="mt-2 flex gap-2">
-                          <button type="button" onClick={() => { setEditingReqId(req.id); setEditingReqStatus(req.status || 'Pendiente'); setEditingReqDate(req.agreed_date || ''); setEditingReqTime(req.agreed_time || '12:00'); setEditingReqPlace(req.agreed_place || req.zone_note || ''); setEditingReqMessage(req.message || ''); }} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f7f2e7]">Editar</button>
-                          <button type="button" onClick={() => handleDeleteRequest(req.id)} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Borrar</button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-      </main>
-
-      {selectedProfile && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center" onClick={() => setSelectedProfile(null)}>
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex justify-end">
-              <button type="button" onClick={() => setSelectedProfile(null)} className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold uppercase text-[#f7f2e7]">Cerrar</button>
-            </div>
-            <CombatPosterCard
-              profile={selectedProfile}
-              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
-              postsCount={postsCountByProfile[selectedProfile.id] || 0}
-              canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
-              isMine={Boolean(sessionUser && (selectedProfile.user_id === sessionUser.id || (selectedProfile.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase()))}
-              onSparrow={(p) => { setSelectedProfile(null); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
-              onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
-              onEdit={handleStartEdit}
-              onDelete={async (p) => { if (!window.confirm('¿Borrar?')) return; await supabase.from('profiles').delete().eq('id', p.id); setSelectedProfile(null); await loadAll(); }}
-              copiedId={copiedId}
-            />
-          </div>
-        </div>
-      )}
-
-      <nav style={{ backgroundColor: uiTheme.surfaceColor }} className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-[#e0d4bc] px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
-        {tabs.map((tab) => (
-          <button key={tab.id} type="button" onClick={() => { setSelectedProfile(null); setActiveTab(tab.id); }} className={`flex flex-1 flex-col items-center rounded-xl py-1.5 text-[10px] font-extrabold ${activeTab === tab.id ? 'bg-[#161513] text-[#f7f2e7]' : 'opacity-75'}`}>
-            <span>{tab.icon}</span>
-            <span className="mt-0.5 truncate">{tab.label}</span>
-          </button>
-        ))}
-      </nav>
-    </div>
-  );
-}
+                {posts
