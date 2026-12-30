@@ -36,7 +36,7 @@ const DEFAULT_RECORD = '0 - 0 - 0';
 const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
 
 const DEFAULT_UI_COPY = {
-  heroEyebrow: '🥋 Red interclubes',
+  heroEyebrow: 'Red interclubes',
   heroTitle: 'Open mats, entrenar juntos y cartas de combate en CDMX.',
   heroSubtitle:
     'Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.',
@@ -44,34 +44,22 @@ const DEFAULT_UI_COPY = {
 };
 
 const BASE_TABS = [
-  { id: 'Inicio', label: 'Inicio', icon: '🏠' },
-  { id: 'Tablero', label: 'Tablero', icon: '🔥' },
-  { id: 'Comunidad', label: 'Comunidad', icon: '🥊' },
-  { id: 'Encuentros', label: 'Encuentros', icon: '🤝' },
-  { id: 'Mi carta', label: 'Mi carta', icon: '🪪' },
+  { id: 'Inicio', label: 'Inicio', icon: '⌂' },
+  { id: 'Tablero', label: 'Tablero', icon: '◫' },
+  { id: 'Comunidad', label: 'Comunidad', icon: '◉' },
+  { id: 'Encuentros', label: 'Encuentros', icon: '⇄' },
+  { id: 'Mi carta', label: 'Mi carta', icon: '▣' },
 ];
-
-function BrandLogo({ size = 'md' }) {
-  const textSize = size === 'sm' ? 'text-sm' : 'text-lg';
-  return (
-    <span
-      className={`inline-flex items-baseline font-black tracking-[0.14em] text-[#161513] ${textSize}`}
-    >
-      COMBAT
-      <span className="text-[#b8924a]">CV</span>
-    </span>
-  );
-}
 
 function getMedalLabel(level) {
   const map = {
-    Principiante: 'Medalla Marfil',
-    Intermedio: 'Medalla Bronce',
-    Avanzado: 'Medalla Plata',
-    Competidor: 'Medalla Oro',
-    Profesional: 'Medalla Rainbow',
+    Principiante: 'Marfil',
+    Intermedio: 'Bronce',
+    Avanzado: 'Plata',
+    Competidor: 'Oro',
+    Profesional: 'Rainbow',
   };
-  return map[level] || 'Medalla Marfil';
+  return map[level] || 'Marfil';
 }
 
 function getCardShareUrl(profileId) {
@@ -97,20 +85,20 @@ function AvatarBadge({ profile, size = 'md' }) {
     .map((w) => w[0])
     .join('')
     .toUpperCase();
-  const dims = size === 'sm' ? 'h-12 w-12 text-sm' : 'h-16 w-16 text-lg';
+  const dims = size === 'sm' ? 'h-11 w-11 text-xs' : 'h-16 w-16 text-lg';
 
   if (profile.photo_url) {
     return (
       <img
         src={profile.photo_url}
         alt={profile.full_name}
-        className={`${dims} shrink-0 rounded-full border-2 border-[#c6a769] object-cover object-top`}
+        className={`${dims} shrink-0 rounded-full border border-[#d6c29a] object-cover object-top`}
       />
     );
   }
   return (
     <div
-      className={`${dims} flex shrink-0 items-center justify-center rounded-full border-2 border-[#c6a769] bg-[#f7f2e7] font-black text-[#161513]`}
+      className={`${dims} flex shrink-0 items-center justify-center rounded-full border border-[#d6c29a] bg-[#f7f2e7] font-black text-[#161513]`}
     >
       {initials}
     </div>
@@ -130,7 +118,7 @@ function CombatPosterCard({
   copiedId,
 }) {
   const medal = getMedalLabel(profile.skill_level);
-  const codeTag = `COMBAT-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
+  const codeTag = `CC-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
   const isApproved = profile.approval_status === 'approved';
   const isRejected = profile.approval_status === 'rejected';
   const cleanBio =
@@ -138,156 +126,126 @@ function CombatPosterCard({
   const recordText = (profile.fight_record || DEFAULT_RECORD).trim();
 
   return (
-    <article className="mx-auto w-full max-w-md overflow-hidden rounded-[32px] border border-[#e6dcc8] bg-gradient-to-b from-[#ffffff] via-[#faf6ee] to-[#f3ece0] text-[#161513] shadow-[0_20px_50px_rgba(22,21,19,0.12)]">
-      <div className="relative overflow-hidden px-5 pt-5 pb-2">
-        <div className="pointer-events-none absolute -right-10 top-6 flex h-56 w-56 items-center justify-center rounded-full border-[14px] border-[#c6a769]/15 text-6xl font-black text-[#c6a769]/15">
-          CC
+    <article className="mx-auto w-full max-w-md overflow-hidden rounded-3xl border border-[#e5dac4] bg-white text-[#161513] shadow-lg">
+      <div className="bg-gradient-to-b from-[#faf6ee] to-[#f3ece0] px-5 pt-5 pb-4">
+        <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-[#8d7443]">
+          <span>{profile.primary_discipline || 'Combate'}</span>
+          <span>{isMine ? 'Tu carta' : codeTag}</span>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#161513] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#f3d18a]">
-            🥊 {profile.primary_discipline || 'Combate'}
-          </span>
-          {isMine && (
-            <span className="rounded-full border border-[#c6a769] bg-white/90 px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#8d7443]">
-              ⭐ Tu carta
-            </span>
-          )}
-        </div>
-
-        <div className="relative z-10 mt-3 grid grid-cols-[1.05fr_0.95fr] items-end gap-2">
-          <div className="pb-3">
-            <h3 className="text-2xl font-black leading-[1.02] tracking-tight text-[#161513]">
+        <div className="mt-3 grid grid-cols-[1.1fr_0.9fr] items-end gap-3">
+          <div className="pb-1">
+            <h3 className="text-2xl font-black leading-tight text-[#161513]">
               {profile.full_name}
             </h3>
             {profile.nickname && (
-              <p className="mt-1 text-xs font-extrabold uppercase tracking-wider text-[#9c7a38]">
+              <p className="mt-0.5 text-xs font-bold text-[#9c7a38]">
                 “{profile.nickname}”
               </p>
             )}
-            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#c6a769]/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#7d6027]">
-              {isApproved ? '🏅 Atleta verificado' : `🎖️ ${medal}`}
-            </div>
-            <p className="mt-2 text-[11px] font-medium text-[#6f6758]">
-              {codeTag} · {profile.role || 'Atleta'}
+            <p className="mt-2 inline-block rounded-full border border-[#d6c29a] bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#7d6027]">
+              {isApproved ? 'Verificado' : `Medalla ${medal}`}
             </p>
           </div>
 
-          <div className="relative flex justify-end">
+          <div className="overflow-hidden rounded-2xl border border-[#e5dac4] bg-white">
             {profile.photo_url ? (
               <img
                 src={profile.photo_url}
                 alt={profile.full_name}
-                className="h-56 w-full rounded-t-[24px] object-cover object-top drop-shadow-[0_12px_18px_rgba(22,21,19,0.18)]"
+                className="h-44 w-full object-cover object-top"
               />
             ) : (
-              <div className="flex h-56 w-full items-end justify-center rounded-t-[24px] bg-gradient-to-b from-[#efe6d5] to-[#e4d7be] pb-6">
-                <span className="text-5xl font-black text-[#161513]/25">
-                  {(profile.full_name || 'CC').slice(0, 2).toUpperCase()}
-                </span>
+              <div className="flex h-44 w-full items-center justify-center bg-[#f7f2e7] text-3xl font-black text-[#161513]/25">
+                {(profile.full_name || 'CC').slice(0, 2).toUpperCase()}
               </div>
             )}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#faf6ee] to-transparent" />
           </div>
         </div>
       </div>
 
-      <div className="relative z-10 mx-4 -mt-1 grid grid-cols-4 rounded-2xl border border-[#e6dcc8] bg-white py-3 text-center shadow-[0_8px_24px_rgba(22,21,19,0.06)]">
-        <div className="border-r border-[#ece3d1] px-1.5">
+      <div className="grid grid-cols-4 border-y border-[#ece3d1] bg-[#fcfaf5] py-2.5 text-center">
+        <div className="border-r border-[#ece3d1] px-1">
           <p className="text-[10px] font-semibold text-[#7a7263]">Récord</p>
-          <p className="mt-0.5 truncate text-xs font-black text-[#161513]">
-            {recordText}
-          </p>
+          <p className="truncate text-xs font-black">{recordText}</p>
         </div>
-        <div className="border-r border-[#ece3d1] px-1.5">
+        <div className="border-r border-[#ece3d1] px-1">
           <p className="text-[10px] font-semibold text-[#7a7263]">Nivel</p>
-          <p className="mt-0.5 truncate text-xs font-black text-[#b8924a]">
+          <p className="truncate text-xs font-black text-[#9c7a38]">
             {profile.skill_level || 'Base'}
           </p>
         </div>
-        <div className="border-r border-[#ece3d1] px-1.5">
+        <div className="border-r border-[#ece3d1] px-1">
           <p className="text-[10px] font-semibold text-[#7a7263]">Entrenos</p>
-          <p className="mt-0.5 text-xs font-black text-[#161513]">
-            {requestsCount}
-          </p>
+          <p className="text-xs font-black">{requestsCount}</p>
         </div>
-        <div className="px-1.5">
+        <div className="px-1">
           <p className="text-[10px] font-semibold text-[#7a7263]">Convoc.</p>
-          <p className="mt-0.5 text-xs font-black text-[#b8924a]">
-            {postsCount}
-          </p>
+          <p className="text-xs font-black text-[#9c7a38]">{postsCount}</p>
         </div>
       </div>
 
-      <div className="space-y-3 p-4">
-        <div className="rounded-2xl border border-[#ece3d1] bg-white p-3.5 shadow-[0_4px_14px_rgba(22,21,19,0.04)]">
-          <div className="flex items-center gap-2 text-[11px] font-bold text-[#8d7443]">
-            <span className="h-2 w-2 rounded-full bg-[#b8924a]" />
-            <span>📍 Ficha & Base</span>
+      <div className="space-y-3 p-4 text-xs">
+        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#ece3d1] bg-[#fcfaf5] p-3">
+          <div>
+            <p className="text-[10px] text-[#7a7263]">Gimnasio / Base</p>
+            <p className="font-bold">
+              {profile.gym_name || profile.city_zone || 'CDMX'}
+            </p>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-            <div>
-              <p className="text-[10px] text-[#7a7263]">Gimnasio</p>
-              <p className="font-bold text-[#161513]">
-                {profile.gym_name || profile.city_zone || 'CDMX'}
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] text-[#7a7263]">Peso / Estatura</p>
-              <p className="font-bold text-[#161513]">
-                {profile.weight_class || '—'}
-                {profile.height_cm ? ` · ${profile.height_cm} cm` : ''}
-              </p>
-            </div>
+          <div>
+            <p className="text-[10px] text-[#7a7263]">Peso / Estatura</p>
+            <p className="font-bold">
+              {profile.weight_class || '—'}
+              {profile.height_cm ? ` · ${profile.height_cm} cm` : ''}
+            </p>
           </div>
           {profile.schedule_note && (
-            <p className="mt-2 text-[11px] text-[#6f6758]">
-              🕒 {profile.schedule_note}
+            <p className="col-span-2 text-[11px] text-[#6f6758]">
+              Horarios: {profile.schedule_note}
             </p>
           )}
         </div>
 
-        <div className="rounded-2xl border border-[#ece3d1] bg-white p-3.5 shadow-[0_4px_14px_rgba(22,21,19,0.04)]">
-          <p className="text-[10px] font-black uppercase tracking-wider text-[#161513]">
-            📝 Acerca de
+        {!isApproved && (
+          <p
+            className={`rounded-xl px-3 py-2 font-semibold ${
+              isRejected
+                ? 'bg-rose-50 text-rose-700'
+                : 'bg-[#faf6ee] text-[#8d7443]'
+            }`}
+          >
+            {isRejected
+              ? 'Perfil rechazado por administrador.'
+              : PENDING_BIO_DEFAULT}
           </p>
-          {!isApproved && (
-            <p
-              className={`mt-1.5 text-xs font-semibold ${
-                isRejected ? 'text-rose-700' : 'text-[#8d7443]'
-              }`}
-            >
-              {isRejected
-                ? 'Perfil rechazado por administrador.'
-                : PENDING_BIO_DEFAULT}
-            </p>
-          )}
-          <p className="mt-1 text-xs leading-relaxed text-[#4f493e]">
-            {cleanBio ||
-              `Disponible para entrenar juntos en ${profile.city_zone || 'CDMX'}.`}
-          </p>
-        </div>
+        )}
 
-        <div className="grid grid-cols-2 gap-2 pt-0.5">
+        <p className="leading-relaxed text-[#4f493e]">
+          {cleanBio ||
+            `Disponible para entrenar juntos en ${profile.city_zone || 'CDMX'}.`}
+        </p>
+
+        <div className="grid grid-cols-2 gap-2 pt-1">
           {isMine ? (
-            <div className="flex items-center justify-center rounded-full border border-[#dfd2b8] bg-[#f7f2e7] px-3 py-2.5 text-[11px] font-extrabold uppercase text-[#6f6758]">
-              🪪 Tu carta
+            <div className="flex items-center justify-center rounded-full border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 font-bold uppercase text-[#6f6758]">
+              Tu carta
             </div>
           ) : (
             <button
               type="button"
               onClick={() => onSparrow(profile)}
-              className="rounded-full bg-[#161513] px-3 py-2.5 text-xs font-black uppercase text-[#f3d18a]"
+              className="rounded-full bg-[#161513] px-3 py-2 font-bold uppercase text-[#f3d18a]"
             >
-              🤝 Entrenar
+              Entrenar juntos
             </button>
           )}
           <button
             type="button"
             onClick={() => onShare(profile)}
-            className="rounded-full border border-[#d6c7aa] bg-white px-3 py-2.5 text-xs font-extrabold uppercase text-[#161513]"
+            className="rounded-full border border-[#d6c7aa] bg-white px-3 py-2 font-bold uppercase"
           >
-            {copiedId === profile.id ? '✅ Copiada' : '🔗 Compartir'}
+            {copiedId === profile.id ? 'Copiada' : 'Compartir'}
           </button>
         </div>
 
@@ -297,18 +255,18 @@ function CombatPosterCard({
               <button
                 type="button"
                 onClick={() => onEdit(profile)}
-                className="rounded-full border border-[#dfd2b8] bg-[#f7f2e7] px-3 py-2 text-xs font-bold text-[#161513]"
+                className="rounded-full border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 font-bold"
               >
-                ✏️ Editar
+                Editar
               </button>
             )}
             {onDelete && (
               <button
                 type="button"
                 onClick={() => onDelete(profile)}
-                className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700"
+                className="rounded-full border border-rose-700/25 bg-rose-50 px-3 py-2 font-bold text-rose-700"
               >
-                🗑️ Borrar
+                Borrar
               </button>
             )}
           </div>
@@ -332,37 +290,40 @@ function CommunityRowCard({
     <button
       type="button"
       onClick={() => onOpen(profile)}
-      className="w-full rounded-2xl border border-[#e6dcc8] bg-gradient-to-r from-white via-[#fcf9f2] to-[#f7f2e7] p-3.5 text-left text-[#161513] shadow-[0_4px_16px_rgba(22,21,19,0.04)] transition active:scale-[0.99]"
+      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#e5dac4] bg-white px-4 py-3 text-left transition hover:border-[#c6a769]"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <AvatarBadge profile={profile} size="sm" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-black">
+            <p className="truncate text-sm font-bold text-[#161513]">
               {profile.full_name}
               {profile.nickname ? ` “${profile.nickname}”` : ''}
             </p>
             {isMine && (
-              <span className="shrink-0 rounded-full bg-[#161513] px-2 py-0.5 text-[9px] font-bold uppercase text-[#f3d18a]">
+              <span className="shrink-0 rounded-full bg-[#161513] px-2 py-0.5 text-[10px] font-bold text-[#f3d18a]">
                 Tú
               </span>
             )}
           </div>
           <p className="truncate text-xs text-[#6f6758]">
-            🥊 {profile.primary_discipline} · {recordText}
-            {profile.weight_class ? ` · ${profile.weight_class}` : ''} ·{' '}
+            {profile.primary_discipline} · {recordText} ·{' '}
             {profile.gym_name || profile.city_zone || 'CDMX'}
           </p>
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 rounded-xl border border-[#e6dcc8] bg-white px-2 py-2 text-center text-[11px] font-bold text-[#161513]">
-        <span className="truncate">📢 {postsCount} conv.</span>
-        <span className="truncate border-x border-[#ece3d1]">
-          🤝 {requestsCount} entr.
-        </span>
-        <span className="truncate text-[#9c7a38]">
-          🏅 {medal.replace('Medalla ', '')}
+      <div className="hidden shrink-0 items-center gap-4 text-right text-xs sm:flex">
+        <div>
+          <p className="font-bold text-[#161513]">{postsCount}</p>
+          <p className="text-[10px] text-[#7a7263]">Convoc.</p>
+        </div>
+        <div>
+          <p className="font-bold text-[#161513]">{requestsCount}</p>
+          <p className="text-[10px] text-[#7a7263]">Entrenos</p>
+        </div>
+        <span className="rounded-full bg-[#faf6ee] px-2.5 py-1 text-[11px] font-bold text-[#8d7443]">
+          {medal}
         </span>
       </div>
     </button>
@@ -450,7 +411,7 @@ export default function App() {
 
   const tabs = useMemo(() => {
     if (!isAdmin) return BASE_TABS;
-    return [...BASE_TABS, { id: 'Admin', label: 'Admin', icon: '⚙️' }];
+    return [...BASE_TABS, { id: 'Admin', label: 'Admin', icon: '⚙' }];
   }, [isAdmin]);
 
   const myProfile = useMemo(
@@ -530,10 +491,10 @@ export default function App() {
     e.preventDefault();
     try {
       localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
-      setCopySavedNotice('✅ Textos guardados en este dispositivo.');
+      setCopySavedNotice('Textos guardados.');
       setTimeout(() => setCopySavedNotice(''), 2500);
     } catch {
-      setCopySavedNotice('⚠️ No se pudieron guardar los textos.');
+      setCopySavedNotice('No se pudieron guardar los textos.');
     }
   }
 
@@ -544,7 +505,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    setCopySavedNotice('↩️ Textos restaurados por defecto.');
+    setCopySavedNotice('Textos restaurados.');
     setTimeout(() => setCopySavedNotice(''), 2500);
   }
 
@@ -885,8 +846,8 @@ export default function App() {
         return;
       }
       if (selectedProfile?.id === profileId) closeModal();
-      if (editingId === profile.id) resetProfileForm();
-      setAdminNotice('Cuenta rechazada y eliminada automáticamente.');
+      if (editingId === profileId) resetProfileForm();
+      setAdminNotice('Cuenta rechazada y eliminada.');
       await loadAll();
       return;
     }
@@ -906,7 +867,7 @@ export default function App() {
       setAdminNotice(`Error al actualizar cuenta: ${error.message}`);
       return;
     }
-    setAdminNotice('Cuenta aprobada y visible en Comunidad.');
+    setAdminNotice('Cuenta aprobada.');
     await loadAll();
   }
 
@@ -1035,7 +996,7 @@ export default function App() {
     setPostClub('');
     setPostDate('');
     setPostContent('');
-    setPostFeedback('Convocatoria publicada en el tablero.');
+    setPostFeedback('Convocatoria publicada.');
     await loadAll();
   }
 
@@ -1062,14 +1023,12 @@ export default function App() {
       );
 
     if (hostProfile && myProfile && hostProfile.id === myProfile.id) {
-      setRequestError('No puedes enviarte una invitación para entrenar juntos a tu propio club.');
+      setRequestError('No puedes enviarte una invitación a tu propio club.');
       setActiveTab('Encuentros');
       return;
     }
 
-    if (hostProfile) {
-      setTargetProfileId(hostProfile.id);
-    }
+    if (hostProfile) setTargetProfileId(hostProfile.id);
     setRequestError('');
     setRequestDiscipline(post.discipline || DISCIPLINES[0]);
     setZoneNote(post.zone_note || 'CDMX');
@@ -1097,7 +1056,7 @@ export default function App() {
     setRequestFeedback('');
 
     if (!sessionUser) {
-      setRequestError('Inicia sesión en Mi carta para enviar invitaciones privadas.');
+      setRequestError('Inicia sesión en Mi carta para enviar invitaciones.');
       return;
     }
     const sender = (requesterName.trim() || myProfile?.full_name || '').trim();
@@ -1111,7 +1070,7 @@ export default function App() {
       return;
     }
     if (myProfile && target.id === myProfile.id) {
-      setRequestError('No puedes enviarte una invitación para entrenar juntos a ti mismo.');
+      setRequestError('No puedes enviarte una invitación a ti mismo.');
       return;
     }
 
@@ -1135,7 +1094,7 @@ export default function App() {
     }
     setRequestMessage('');
     setInboxMode('sent');
-    setRequestFeedback('Invitación enviada. Aparece como Pendiente.');
+    setRequestFeedback('Invitación enviada.');
     await loadAll();
   }
 
@@ -1158,7 +1117,7 @@ export default function App() {
 
   function startRequestForProfile(profile) {
     if (myProfile && profile.id === myProfile.id) {
-      setRequestError('No puedes enviarte una invitación para entrenar juntos a ti mismo.');
+      setRequestError('No puedes enviarte una invitación a ti mismo.');
       setActiveTab('Encuentros');
       return;
     }
@@ -1224,24 +1183,21 @@ export default function App() {
   return (
     <div
       data-paint={paintTick}
-      className="min-h-screen bg-gradient-to-b from-[#ffffff] via-[#faf6ee] to-[#f3ece0] pb-28 text-[#161513] md:pb-12"
+      className="min-h-screen bg-[#f7f2e7] pb-24 text-[#161513] md:pb-10"
     >
-      <header className="sticky top-0 z-30 border-b border-[#e6dcc8] bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-2.5">
+      <header className="sticky top-0 z-30 border-b border-[#e5dac4] bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <button
             type="button"
             onClick={() => setActiveTab('Inicio')}
-            className="flex min-w-0 items-center gap-2 text-left"
+            className="flex shrink-0 items-center gap-2.5 text-left"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#c6a769] bg-[#faf6ee] text-xs font-black text-[#b8924a]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#c6a769] bg-[#faf6ee] text-xs font-black text-[#9c7a38]">
               CC
-            </div>
-            <div className="min-w-0">
-              <BrandLogo size="sm" />
-              <p className="truncate text-[10px] font-bold text-[#7a7263]">
-                🥊 CDMX · Open Mats
-              </p>
-            </div>
+            </span>
+            <span className="text-sm font-black tracking-[0.12em]">
+              COMBAT<span className="text-[#b8924a]">CV</span>
+            </span>
           </button>
 
           <nav className="hidden items-center gap-1 md:flex">
@@ -1252,16 +1208,15 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     activeTab === tab.id
-                      ? 'bg-[#161513] text-[#f3d18a]'
-                      : 'text-[#6f6758] hover:bg-[#f7f2e7] hover:text-[#161513]'
+                      ? 'bg-[#faf6ee] text-[#161513] ring-1 ring-[#d6c29a]'
+                      : 'text-[#6f6758] hover:bg-[#faf6ee] hover:text-[#161513]'
                   }`}
                 >
-                  <span>{tab.icon}</span>
                   <span>{tab.label}</span>
                   {badge > 0 && (
-                    <span className="rounded-full bg-[#c6a769] px-1.5 py-0.5 text-[10px] font-black text-[#161513]">
+                    <span className="rounded-full bg-[#161513] px-1.5 py-0.5 text-[10px] font-bold text-[#f3d18a]">
                       {badge}
                     </span>
                   )}
@@ -1270,25 +1225,25 @@ export default function App() {
             })}
           </nav>
 
-          <span className="shrink-0 rounded-full border border-[#e6dcc8] bg-[#faf6ee] px-2.5 py-1 text-[11px] font-bold text-[#7d6027]">
-            🪪 {visibleCommunityProfiles.length}
+          <span className="shrink-0 rounded-full border border-[#e5dac4] bg-[#faf6ee] px-2.5 py-1 text-[11px] font-semibold text-[#6f6758]">
+            {visibleCommunityProfiles.length} socios
           </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pt-4">
+      <main className="mx-auto max-w-5xl px-4 pt-6">
         {sessionUser && pendingReceivedCount > 0 && activeTab !== 'Encuentros' && (
-          <div className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl border border-[#e6dcc8] bg-white px-4 py-2.5 shadow-[0_6px_18px_rgba(22,21,19,0.04)]">
-            <p className="text-xs font-bold text-[#161513]">
-              🔔 {uiCopy.pendingBannerText} ({pendingReceivedCount})
-            </p>
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#e5dac4] bg-white px-4 py-2.5 text-xs">
+            <span className="font-semibold">
+              {uiCopy.pendingBannerText} ({pendingReceivedCount})
+            </span>
             <button
               type="button"
               onClick={() => {
                 setInboxMode('received');
                 setActiveTab('Encuentros');
               }}
-              className="shrink-0 rounded-full bg-[#161513] px-3 py-1 text-[11px] font-extrabold uppercase text-[#f3d18a]"
+              className="rounded-lg bg-[#161513] px-3 py-1 font-bold text-[#f3d18a]"
             >
               Ver
             </button>
@@ -1296,55 +1251,58 @@ export default function App() {
         )}
 
         {activeTab === 'Inicio' && (
-          <section className="overflow-hidden rounded-[28px] border border-[#e6dcc8] bg-gradient-to-b from-white via-[#faf6ee] to-[#f3ece0] p-5 shadow-[0_14px_36px_rgba(22,21,19,0.06)] sm:p-7">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#c6a769]/20 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#7d6027]">
+          <section className="rounded-2xl border border-[#e5dac4] bg-white p-6 sm:p-8">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9c7a38]">
               {uiCopy.heroEyebrow}
-            </div>
-            <h2 className="mt-2.5 text-2xl font-black tracking-tight sm:text-4xl">
+            </p>
+            <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-4xl">
               {uiCopy.heroTitle}
-            </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#5c5447]">
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c5447]">
               {uiCopy.heroSubtitle}
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-5 flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => setActiveTab('Tablero')}
-                className="rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f3d18a]"
+                className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
               >
-                🔥 Ver Open Mats
+                Ver tablero
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('Comunidad')}
-                className="rounded-full border border-[#e6dcc8] bg-white px-4 py-2.5 text-xs font-extrabold uppercase"
+                className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-4 py-2 text-xs font-bold"
               >
-                🥊 Comunidad
+                Comunidad
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('Mi carta')}
-                className="rounded-full border border-[#c6a769] bg-[#faf6ee] px-4 py-2.5 text-xs font-extrabold uppercase text-[#7d6027]"
+                className="rounded-lg border border-[#e5dac4] bg-white px-4 py-2 text-xs font-bold"
               >
-                {sessionUser ? '🪪 Mi carta' : '🔑 Entrar'}
+                {sessionUser ? 'Mi carta' : 'Iniciar sesión'}
               </button>
             </div>
           </section>
         )}
 
         {activeTab === 'Tablero' && (
-          <div className="space-y-3.5">
-            <div className="rounded-2xl border border-[#e6dcc8] bg-white p-4 shadow-[0_6px_20px_rgba(22,21,19,0.04)]">
+          <div className="space-y-4">
+            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-black uppercase">
-                  🔥 Convocar Open Mat o Entrenar juntos
-                </h2>
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#9c7a38]">
+                    Convocatorias
+                  </p>
+                  <h2 className="text-lg font-black">Open Mat y entrenamientos</h2>
+                </div>
                 <select
                   value={postFilterType}
                   onChange={(e) => setPostFilterType(e.target.value)}
-                  className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-2.5 py-1.5 text-xs font-bold"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1.5 text-xs font-semibold"
                 >
-                  <option value="Todas">Todas las convocatorias</option>
+                  <option value="Todas">Todas</option>
                   {ACTIVITY_TYPES.map((t) => (
                     <option key={t} value={t}>
                       {t}
@@ -1353,28 +1311,28 @@ export default function App() {
                 </select>
               </div>
 
-              <form onSubmit={handleCreatePost} className="mt-3 space-y-2.5">
+              <form onSubmit={handleCreatePost} className="mt-4 space-y-2.5">
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <input
                     type="text"
                     value={postClub || myProfile?.gym_name || myProfile?.full_name || ''}
                     onChange={(e) => setPostClub(e.target.value)}
-                    placeholder="Club / gimnasio anfitrión"
-                    className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                    placeholder="Club o gimnasio anfitrión"
+                    className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                   />
                   <input
                     type="text"
                     value={postAuthor || myProfile?.full_name || ''}
                     onChange={(e) => setPostAuthor(e.target.value)}
                     placeholder="Coach o responsable"
-                    className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                    className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                   />
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-3">
                   <select
                     value={postType}
                     onChange={(e) => setPostType(e.target.value)}
-                    className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                    className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                   >
                     {ACTIVITY_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -1385,7 +1343,7 @@ export default function App() {
                   <select
                     value={postDiscipline}
                     onChange={(e) => setPostDiscipline(e.target.value)}
-                    className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                    className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                   >
                     {DISCIPLINES.map((d) => (
                       <option key={d} value={d}>
@@ -1396,7 +1354,7 @@ export default function App() {
                   <select
                     value={postLevelTag}
                     onChange={(e) => setPostLevelTag(e.target.value)}
-                    className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                    className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                   >
                     <option value="Todos los niveles">Todos los niveles</option>
                     <option value="Intermedio / Avanzado">Intermedio / Avanzado</option>
@@ -1409,128 +1367,125 @@ export default function App() {
                     value={postDate}
                     onChange={(e) => setPostDate(e.target.value)}
                     placeholder="Día y hora (ej. Sábado 11:00)"
-                    className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                    className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                   />
                   <input
                     type="text"
                     value={postZone}
                     onChange={(e) => setPostZone(e.target.value)}
-                    placeholder="Zona / Alcaldía (CDMX)"
-                    className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                    placeholder="Zona (CDMX)"
+                    className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                   />
                 </div>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={postContent}
                   onChange={(e) => setPostContent(e.target.value)}
-                  placeholder="Detalles del entreno, equipo requerido, rounds o cupo..."
-                  className="w-full rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                  placeholder="Detalles del entreno, equipo o cupo..."
+                  className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                 />
                 {postFeedback && (
-                  <p className="text-xs font-bold text-[#9c7a38]">{postFeedback}</p>
+                  <p className="text-xs font-semibold text-[#8d7443]">{postFeedback}</p>
                 )}
                 <button
                   type="submit"
                   disabled={posting}
-                  className="w-full rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f3d18a] sm:w-auto"
+                  className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                 >
-                  {posting ? '⏳ Publicando...' : '📢 Publicar convocatoria'}
+                  {posting ? 'Publicando...' : 'Publicar convocatoria'}
                 </button>
               </form>
-            </div>
+            </section>
 
-            {filteredPosts.map((post) => (
-              <article
-                key={post.id}
-                className="rounded-2xl border border-[#e6dcc8] bg-white p-4 shadow-[0_6px_20px_rgba(22,21,19,0.04)]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-black">
-                      {post.club_name || post.author_name}
-                    </p>
-                    <p className="truncate text-xs text-[#6f6758]">
-                      {post.discipline} · {post.zone_note}
-                      {post.event_date ? ` · ${post.event_date}` : ''}
-                    </p>
+            <div className="space-y-3">
+              {filteredPosts.map((post) => (
+                <article
+                  key={post.id}
+                  className="rounded-2xl border border-[#e5dac4] bg-white p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold">
+                        {post.club_name || post.author_name}
+                      </p>
+                      <p className="text-xs text-[#6f6758]">
+                        {post.discipline} · {post.zone_note}
+                        {post.event_date ? ` · ${post.event_date}` : ''}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-[#faf6ee] px-2.5 py-1 text-[11px] font-semibold text-[#8d7443]">
+                      {post.activity_type}
+                    </span>
                   </div>
-                  <span className="shrink-0 rounded-full bg-[#161513] px-2.5 py-1 text-[10px] font-bold uppercase text-[#f3d18a]">
-                    {post.activity_type}
-                  </span>
-                </div>
-
-                <p className="mt-1.5 text-[11px] font-semibold text-[#9c7a38]">
-                  Coach: {post.author_name} · {post.level_tag || 'Todos los niveles'}
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-[#3a352c]">
-                  {post.content}
-                </p>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#ece3d1] pt-2.5">
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleReactPost(post, 'going_count')}
-                      className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
-                    >
-                      🙋 Voy · {post.going_count || 0}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleReactPost(post, 'interested_count')}
-                      className="rounded-full border border-[#e6dcc8] bg-[#faf6ee] px-3 py-1.5 text-xs font-bold"
-                    >
-                      👀 Interesa · {post.interested_count || 0}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleReactPost(post, 'kudos_count')}
-                      className="rounded-full border border-[#e6dcc8] bg-[#faf6ee] px-3 py-1.5 text-xs font-bold"
-                    >
-                      👏 Apoyo · {post.kudos_count || 0}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleInviteFromPost(post)}
-                      className="rounded-full border border-[#c6a769] bg-[#faf6ee] px-3 py-1.5 text-xs font-extrabold text-[#7d6027]"
-                    >
-                      🤝 Invitar club
-                    </button>
-                    {isAdmin && (
+                  <p className="mt-2 text-sm text-[#3a352c]">{post.content}</p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#ece3d1] pt-2.5 text-xs">
+                    <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleDeletePost(post)}
-                        className="text-xs font-bold text-rose-700"
+                        onClick={() => handleReactPost(post, 'going_count')}
+                        className="rounded-lg bg-[#161513] px-3 py-1 font-semibold text-[#f3d18a]"
                       >
-                        🗑️ Borrar
+                        Voy ({post.going_count || 0})
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => handleReactPost(post, 'interested_count')}
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1 font-semibold"
+                      >
+                        Interesa ({post.interested_count || 0})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleReactPost(post, 'kudos_count')}
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1 font-semibold"
+                      >
+                        Apoyo ({post.kudos_count || 0})
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleInviteFromPost(post)}
+                        className="rounded-lg border border-[#d6c29a] bg-white px-3 py-1 font-semibold text-[#7d6027]"
+                      >
+                        Invitar club
+                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePost(post)}
+                          className="font-semibold text-rose-700"
+                        >
+                          Borrar
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              ))}
+            </div>
           </div>
         )}
 
         {activeTab === 'Comunidad' && (
-          <section className="space-y-3.5">
-            <div className="rounded-2xl border border-[#e6dcc8] bg-white p-4 shadow-[0_6px_20px_rgba(22,21,19,0.04)]">
-              <h2 className="text-lg font-black">🥊 Comunidad</h2>
-              <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+          <section className="space-y-4">
+            <div className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#9c7a38]">
+                Directorio
+              </p>
+              <h2 className="text-lg font-black">Comunidad</h2>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar nombre, apodo o gym..."
-                  className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                  placeholder="Buscar por nombre, apodo o gym..."
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                 />
                 <select
                   value={selectedDiscipline}
                   onChange={(e) => setSelectedDiscipline(e.target.value)}
-                  className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                 >
                   <option value="Todas">Disciplinas</option>
                   {DISCIPLINES.map((d) => (
@@ -1542,7 +1497,7 @@ export default function App() {
                 <select
                   value={selectedRole}
                   onChange={(e) => setSelectedRole(e.target.value)}
-                  className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                 >
                   <option value="Todos">Roles</option>
                   {ROLES.map((r) => (
@@ -1555,7 +1510,7 @@ export default function App() {
             </div>
 
             {loadingProfiles && (
-              <p className="text-sm text-[#6f6758]">Cargando cartas...</p>
+              <p className="text-sm text-[#6f6758]">Cargando socios...</p>
             )}
             {profilesError && (
               <p className="text-sm text-rose-700">{profilesError}</p>
@@ -1578,13 +1533,11 @@ export default function App() {
 
         {activeTab === 'Encuentros' && (
           <div className="space-y-4">
-            <section className="rounded-2xl border border-[#e6dcc8] bg-white p-4 shadow-[0_6px_20px_rgba(22,21,19,0.04)]">
-              <h2 className="text-base font-black uppercase">
-                🤝 Invitar a entrenar juntos (privado)
-              </h2>
+            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+              <h2 className="text-lg font-black">Invitar a entrenar juntos</h2>
               {!sessionUser ? (
                 <p className="mt-2 text-sm text-[#6f6758]">
-                  Inicia sesión en <strong>Mi carta</strong> para enviar y recibir invitaciones privadas.
+                  Inicia sesión en <strong>Mi carta</strong> para enviar invitaciones.
                 </p>
               ) : availableTargets.length === 0 ? (
                 <p className="mt-2 text-sm text-[#6f6758]">
@@ -1598,12 +1551,12 @@ export default function App() {
                       value={requesterName || myProfile?.full_name || ''}
                       onChange={(e) => setRequesterName(e.target.value)}
                       placeholder="Tu nombre o club"
-                      className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                      className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                     />
                     <select
                       value={targetProfileId}
                       onChange={(e) => setTargetProfileId(e.target.value)}
-                      className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                      className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                     >
                       {availableTargets.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1616,7 +1569,7 @@ export default function App() {
                     <select
                       value={requestDiscipline}
                       onChange={(e) => setRequestDiscipline(e.target.value)}
-                      className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                      className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                     >
                       {DISCIPLINES.map((d) => (
                         <option key={d} value={d}>
@@ -1628,21 +1581,19 @@ export default function App() {
                       type="text"
                       value={zoneNote}
                       onChange={(e) => setZoneNote(e.target.value)}
-                      placeholder="Zona / gimnasio"
-                      className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                      placeholder="Zona o gimnasio"
+                      className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                     />
                   </div>
                   <textarea
                     rows={2}
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
-                    placeholder="Ej. Entrenar juntos, técnica suave y 3 rounds..."
-                    className="w-full rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                    placeholder="Mensaje..."
+                    className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                   />
                   {requestError && (
-                    <p className="text-xs font-semibold text-rose-700">
-                      {requestError}
-                    </p>
+                    <p className="text-xs font-semibold text-rose-700">{requestError}</p>
                   )}
                   {requestFeedback && (
                     <p className="text-xs font-semibold text-emerald-700">
@@ -1652,49 +1603,44 @@ export default function App() {
                   <button
                     type="submit"
                     disabled={sendingRequest}
-                    className="w-full rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f3d18a] sm:w-auto"
+                    className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                   >
-                    {sendingRequest ? '⏳ Enviando...' : '✉️ Enviar invitación'}
+                    {sendingRequest ? 'Enviando...' : 'Enviar invitación'}
                   </button>
                 </form>
               )}
             </section>
 
-            <section className="rounded-2xl border border-[#e6dcc8] bg-white p-4 shadow-[0_6px_20px_rgba(22,21,19,0.04)]">
+            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => setInboxMode('received')}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase ${
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                       inboxMode === 'received'
                         ? 'bg-[#161513] text-[#f3d18a]'
                         : 'bg-[#faf6ee] text-[#6f6758]'
                     }`}
                   >
-                    <span>📥 Recibidas ({receivedRequests.length})</span>
-                    {pendingReceivedCount > 0 && (
-                      <span className="rounded-full bg-[#c6a769] px-1.5 py-0.5 text-[10px] font-black text-[#161513]">
-                        {pendingReceivedCount}
-                      </span>
-                    )}
+                    Recibidas ({receivedRequests.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setInboxMode('sent')}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase ${
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                       inboxMode === 'sent'
                         ? 'bg-[#161513] text-[#f3d18a]'
                         : 'bg-[#faf6ee] text-[#6f6758]'
                     }`}
                   >
-                    📤 Enviadas ({sentRequests.length})
+                    Enviadas ({sentRequests.length})
                   </button>
                 </div>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-1.5 text-xs font-bold"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1.5 text-xs font-semibold"
                 >
                   <option value="Todas">Todas</option>
                   {REQUEST_STATUSES.map((st) => (
@@ -1705,159 +1651,133 @@ export default function App() {
                 </select>
               </div>
 
-              {!sessionUser ? (
-                <p className="mt-3 text-sm text-[#6f6758]">
-                  Solo tú ves tus invitaciones cuando inicias sesión.
-                </p>
-              ) : filteredRequests.length === 0 ? (
-                <p className="mt-3 text-sm text-[#6f6758]">
-                  {inboxMode === 'received'
-                    ? 'No tienes invitaciones recibidas.'
-                    : 'No has enviado invitaciones.'}
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-2.5">
-                  {filteredRequests.map((req) => {
-                    const status = req.status || 'Pendiente';
-                    return (
-                      <li
-                        key={req.id}
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] p-3.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-bold">
-                            {inboxMode === 'received'
-                              ? `De: ${req.requester_name}`
-                              : `Para: ${req.target_name}`}
-                          </p>
-                          <span className="rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#f3d18a]">
-                            {status}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#6f6758]">
-                          {req.discipline} · {req.zone_note || 'CDMX'}
+              <ul className="mt-3 space-y-2.5">
+                {filteredRequests.map((req) => {
+                  const status = req.status || 'Pendiente';
+                  return (
+                    <li
+                      key={req.id}
+                      className="rounded-xl border border-[#ece3d1] bg-[#fcfaf5] p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-bold">
+                          {inboxMode === 'received'
+                            ? `De: ${req.requester_name}`
+                            : `Para: ${req.target_name}`}
                         </p>
-                        {req.message && (
-                          <p className="mt-1.5 text-xs text-[#3a352c]">
-                            “{req.message}”
-                          </p>
-                        )}
-                        {inboxMode === 'received' && status === 'Pendiente' && (
-                          <div className="mt-2.5 flex gap-2">
-                            <button
-                              type="button"
-                              disabled={busyActionId === req.id}
-                              onClick={() =>
-                                handleUpdateRequestStatus(req.id, 'Aceptada')
-                              }
-                              className="flex-1 rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
-                            >
-                              ✅ Aceptar
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyActionId === req.id}
-                              onClick={() =>
-                                handleUpdateRequestStatus(req.id, 'Declinada')
-                              }
-                              className="flex-1 rounded-full border border-[#e6dcc8] bg-white px-3 py-1.5 text-xs font-semibold"
-                            >
-                              ✖️ Declinar
-                            </button>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+                        <span className="rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] font-bold text-[#f3d18a]">
+                          {status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#6f6758]">
+                        {req.discipline} · {req.zone_note || 'CDMX'}
+                      </p>
+                      {req.message && (
+                        <p className="mt-1 text-xs text-[#3a352c]">{req.message}</p>
+                      )}
+                      {inboxMode === 'received' && status === 'Pendiente' && (
+                        <div className="mt-2.5 flex gap-2">
+                          <button
+                            type="button"
+                            disabled={busyActionId === req.id}
+                            onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
+                            className="rounded-lg bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
+                          >
+                            Aceptar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyActionId === req.id}
+                            onClick={() => handleUpdateRequestStatus(req.id, 'Declinada')}
+                            className="rounded-lg border border-[#e5dac4] bg-white px-3 py-1.5 text-xs font-semibold"
+                          >
+                            Declinar
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           </div>
         )}
 
         {activeTab === 'Mi carta' && (
           <div className="space-y-4">
-            <section className="rounded-2xl border border-[#e6dcc8] bg-white p-4 shadow-[0_6px_20px_rgba(22,21,19,0.04)]">
+            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
               {!sessionUser ? (
-                <div>
+                <div className="space-y-3">
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => setAuthMode('login')}
-                      className={`flex-1 rounded-full px-4 py-2 text-xs font-bold uppercase ${
+                      className={`rounded-lg px-4 py-1.5 text-xs font-bold ${
                         authMode === 'login'
                           ? 'bg-[#161513] text-[#f3d18a]'
                           : 'bg-[#faf6ee] text-[#6f6758]'
                       }`}
                     >
-                      🔑 Entrar
+                      Entrar
                     </button>
                     <button
                       type="button"
                       onClick={() => setAuthMode('register')}
-                      className={`flex-1 rounded-full px-4 py-2 text-xs font-bold uppercase ${
+                      className={`rounded-lg px-4 py-1.5 text-xs font-bold ${
                         authMode === 'register'
                           ? 'bg-[#161513] text-[#f3d18a]'
                           : 'bg-[#faf6ee] text-[#6f6758]'
                       }`}
                     >
-                      ✨ Registrarse
+                      Registrarse
                     </button>
                   </div>
-                  <form onSubmit={handleAuthSubmit} className="mt-3 space-y-2.5">
+                  <form onSubmit={handleAuthSubmit} className="space-y-2.5">
                     <input
                       type="email"
                       value={authEmail}
                       onChange={(e) => setAuthEmail(e.target.value)}
                       placeholder="tu@correo.com"
-                      className="w-full rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                     />
                     <input
                       type="password"
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
                       placeholder="Contraseña (mín. 6)"
-                      className="w-full rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                     />
                     <button
                       type="submit"
                       disabled={authBusy}
-                      className="w-full rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f3d18a]"
+                      className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                     >
                       {authBusy
-                        ? '⏳ Procesando...'
+                        ? 'Procesando...'
                         : authMode === 'register'
-                        ? '✨ Crear cuenta'
-                        : '🔑 Entrar'}
+                        ? 'Crear cuenta'
+                        : 'Entrar'}
                     </button>
                   </form>
                   {authError && (
-                    <p className="mt-2 text-xs font-semibold text-rose-700">
-                      {authError}
-                    </p>
+                    <p className="text-xs font-semibold text-rose-700">{authError}</p>
                   )}
                   {authMessage && (
-                    <p className="mt-2 text-xs font-semibold text-emerald-700">
+                    <p className="text-xs font-semibold text-emerald-700">
                       {authMessage}
                     </p>
                   )}
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold">{sessionUser.email}</p>
-                    <p
-                      className={`text-xs font-semibold ${
-                        isAdmin || myProfile?.approval_status === 'approved'
-                          ? 'text-emerald-700'
-                          : 'text-[#9c7a38]'
-                      }`}
-                    >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold">{sessionUser.email}</p>
+                    <p className="text-xs text-[#6f6758]">
                       {isAdmin
-                        ? '👑 Administrador General activo.'
+                        ? 'Administrador General activo'
                         : myProfile?.approval_status === 'approved'
-                        ? '🏅 Perfil aprobado y visible en Comunidad.'
-                        : `⏳ ${PENDING_BIO_DEFAULT}`}
+                        ? 'Perfil aprobado'
+                        : PENDING_BIO_DEFAULT}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -1865,17 +1785,17 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleStartEdit(myProfile)}
-                        className="rounded-full bg-[#161513] px-3.5 py-2 text-xs font-extrabold uppercase text-[#f3d18a]"
+                        className="rounded-lg bg-[#161513] px-3.5 py-2 text-xs font-bold text-[#f3d18a]"
                       >
-                        ✏️ Editar
+                        Editar
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="rounded-full border border-[#e6dcc8] bg-[#faf6ee] px-3.5 py-2 text-xs font-bold"
+                      className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3.5 py-2 text-xs font-semibold"
                     >
-                      🚪 Salir
+                      Salir
                     </button>
                   </div>
                 </div>
@@ -1883,10 +1803,10 @@ export default function App() {
             </section>
 
             {sessionUser && (editingId || !myProfile || isAdmin) && (
-              <div className="space-y-4">
-                <section className="rounded-2xl border border-[#e6dcc8] bg-white p-4 shadow-[0_6px_20px_rgba(22,21,19,0.04)]">
-                  <h2 className="text-base font-black uppercase">
-                    {editingId ? '✏️ Editar carta' : '🪪 Completar mi carta'}
+              <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+                <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+                  <h2 className="text-base font-black">
+                    {editingId ? 'Editar carta' : 'Completar mi carta'}
                   </h2>
                   <form onSubmit={handleSaveProfile} className="mt-3 space-y-2.5">
                     <div className="grid gap-2.5 sm:grid-cols-3">
@@ -1895,28 +1815,28 @@ export default function App() {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Nombre completo"
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       />
                       <input
                         type="text"
                         value={nickname}
                         onChange={(e) => setNickname(e.target.value)}
-                        placeholder="Apodo (opcional)"
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        placeholder="Apodo"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       />
                       <input
                         type="text"
                         value={fightRecord}
                         onChange={(e) => setFightRecord(e.target.value)}
-                        placeholder="Récord (0 - 0 - 0)"
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        placeholder="0 - 0 - 0"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       />
                     </div>
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <select
                         value={role}
                         onChange={(e) => setRole(e.target.value)}
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -1927,7 +1847,7 @@ export default function App() {
                       <select
                         value={skillLevel}
                         onChange={(e) => setSkillLevel(e.target.value)}
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       >
                         {SKILL_LEVELS.map((lvl) => (
                           <option key={lvl} value={lvl}>
@@ -1940,7 +1860,7 @@ export default function App() {
                       <select
                         value={primaryDiscipline}
                         onChange={(e) => setPrimaryDiscipline(e.target.value)}
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       >
                         {DISCIPLINES.map((d) => (
                           <option key={d} value={d}>
@@ -1952,15 +1872,15 @@ export default function App() {
                         type="text"
                         value={weightClass}
                         onChange={(e) => setWeightClass(e.target.value)}
-                        placeholder="Peso (ej. 70 kg / Gallo)"
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        placeholder="Peso"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       />
                       <input
                         type="text"
                         value={heightCm}
                         onChange={(e) => setHeightCm(e.target.value)}
-                        placeholder="Estatura (ej. 175)"
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        placeholder="Estatura (cm)"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       />
                     </div>
                     <div className="grid gap-2.5 sm:grid-cols-3">
@@ -1968,25 +1888,25 @@ export default function App() {
                         type="text"
                         value={gymName}
                         onChange={(e) => setGymName(e.target.value)}
-                        placeholder="Gimnasio base"
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        placeholder="Gimnasio"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       />
                       <input
                         type="text"
                         value={scheduleNote}
                         onChange={(e) => setScheduleNote(e.target.value)}
-                        placeholder="Horarios (ej. Lun-Vie 19:00)"
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        placeholder="Horarios"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       />
                       <input
                         type="text"
                         value={cityZone}
                         onChange={(e) => setCityZone(e.target.value)}
                         placeholder="Zona (CDMX)"
-                        className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                        className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                       />
                     </div>
-                    <div className="space-y-2 rounded-xl border border-[#e6dcc8] bg-[#faf6ee] p-3">
+                    <div className="space-y-2 rounded-lg border border-[#e5dac4] bg-[#faf6ee] p-3">
                       <input
                         type="file"
                         accept="image/*"
@@ -1997,21 +1917,19 @@ export default function App() {
                         type="url"
                         value={photoUrl}
                         onChange={(e) => setPhotoUrl(e.target.value)}
-                        placeholder="O URL de foto (opcional)"
-                        className="w-full rounded-xl border border-[#e6dcc8] bg-white px-3 py-1.5 text-xs"
+                        placeholder="O URL de foto"
+                        className="w-full rounded-lg border border-[#e5dac4] bg-white px-3 py-1.5 text-xs"
                       />
                     </div>
                     <textarea
                       rows={3}
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
-                      placeholder="Bio, estilo y disponibilidad..."
-                      className="w-full rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-2 text-sm"
+                      placeholder="Bio y disponibilidad..."
+                      className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
                     />
                     {saveError && (
-                      <p className="text-xs font-semibold text-rose-700">
-                        {saveError}
-                      </p>
+                      <p className="text-xs font-semibold text-rose-700">{saveError}</p>
                     )}
                     {saveMessage && (
                       <p className="text-xs font-semibold text-emerald-700">
@@ -2021,15 +1939,15 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={saving || uploadingPhoto}
-                      className="w-full rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f3d18a]"
+                      className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                     >
                       {uploadingPhoto
-                        ? '⏳ Subiendo foto...'
+                        ? 'Subiendo foto...'
                         : saving
-                        ? '⏳ Guardando...'
+                        ? 'Guardando...'
                         : editingId
-                        ? '💾 Actualizar carta'
-                        : '💾 Guardar mi carta'}
+                        ? 'Actualizar carta'
+                        : 'Guardar carta'}
                     </button>
                   </form>
                 </section>
@@ -2048,45 +1966,100 @@ export default function App() {
         )}
 
         {activeTab === 'Admin' && isAdmin && (
-          <section className="space-y-4 rounded-2xl border border-[#c6a769] bg-white p-4 shadow-[0_6px_20px_rgba(22,21,19,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-black uppercase">⚙️ Admin General</h2>
-              <span className="text-xs text-[#6f6758]">
-                {pendingCount} pend. · {noPhotoCount} sin foto · {profiles.length} total
-              </span>
+          <section className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9c7a38]">
+                  Administración
+                </p>
+                <h1 className="text-2xl font-black">Panel de control</h1>
+                <p className="text-xs text-[#6f6758]">
+                  {pendingCount} pendientes · {noPhotoCount} sin foto · {profiles.length} socios
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadAll}
+                className="rounded-lg border border-[#e5dac4] bg-white px-3.5 py-2 text-xs font-semibold"
+              >
+                Actualizar
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
+                <p className="text-[11px] text-[#7a7263]">Cartas</p>
+                <p className="mt-1 text-2xl font-black">{adminAnalytics.totalProfiles}</p>
+                <p className="text-[11px] text-[#6f6758]">
+                  {adminAnalytics.approvedProfiles} aprobadas
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
+                <p className="text-[11px] text-[#7a7263]">Con foto</p>
+                <p className="mt-1 text-2xl font-black">{adminAnalytics.photoAdoptionPct}%</p>
+                <p className="text-[11px] text-[#6f6758]">
+                  {adminAnalytics.withPhotoCount} registros
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
+                <p className="text-[11px] text-[#7a7263]">Tablero</p>
+                <p className="mt-1 text-2xl font-black">{adminAnalytics.totalPosts}</p>
+                <p className="text-[11px] text-[#6f6758]">
+                  {adminAnalytics.totalReactions} reacciones
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
+                <p className="text-[11px] text-[#7a7263]">Entrenos</p>
+                <p className="mt-1 text-2xl font-black">{adminAnalytics.totalRequests}</p>
+                <p className="text-[11px] text-[#6f6758]">
+                  {adminAnalytics.acceptedRequests} aceptados
+                </p>
+              </div>
             </div>
 
             <form
               onSubmit={handleSaveUiCopy}
-              className="space-y-2.5 rounded-2xl border border-[#e6dcc8] bg-[#faf6ee] p-3.5"
+              className="space-y-2.5 rounded-2xl border border-[#e5dac4] bg-white p-5"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-black uppercase text-[#161513]">
-                  ✏️ Editar textos de la app en vivo
-                </p>
+                <h2 className="text-sm font-black">Textos de portada</h2>
                 {copySavedNotice && (
-                  <span className="text-[11px] font-bold text-[#8d7443]">
+                  <span className="text-xs font-semibold text-[#8d7443]">
                     {copySavedNotice}
                   </span>
                 )}
               </div>
-              <input
-                type="text"
-                value={uiCopy.heroEyebrow}
-                onChange={(e) =>
-                  setUiCopy((prev) => ({ ...prev, heroEyebrow: e.target.value }))
-                }
-                placeholder="Etiqueta superior de Inicio"
-                className="w-full rounded-xl border border-[#e6dcc8] bg-white px-3 py-1.5 text-xs"
-              />
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={uiCopy.heroEyebrow}
+                  onChange={(e) =>
+                    setUiCopy((prev) => ({ ...prev, heroEyebrow: e.target.value }))
+                  }
+                  placeholder="Etiqueta superior"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={uiCopy.pendingBannerText}
+                  onChange={(e) =>
+                    setUiCopy((prev) => ({
+                      ...prev,
+                      pendingBannerText: e.target.value,
+                    }))
+                  }
+                  placeholder="Aviso de invitaciones"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs"
+                />
+              </div>
               <input
                 type="text"
                 value={uiCopy.heroTitle}
                 onChange={(e) =>
                   setUiCopy((prev) => ({ ...prev, heroTitle: e.target.value }))
                 }
-                placeholder="Título principal de Inicio"
-                className="w-full rounded-xl border border-[#e6dcc8] bg-white px-3 py-1.5 text-sm font-bold"
+                placeholder="Título principal"
+                className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm font-semibold"
               />
               <textarea
                 rows={2}
@@ -2094,176 +2067,121 @@ export default function App() {
                 onChange={(e) =>
                   setUiCopy((prev) => ({ ...prev, heroSubtitle: e.target.value }))
                 }
-                placeholder="Descripción de Inicio"
-                className="w-full rounded-xl border border-[#e6dcc8] bg-white px-3 py-1.5 text-xs"
+                placeholder="Descripción"
+                className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs"
               />
-              <input
-                type="text"
-                value={uiCopy.pendingBannerText}
-                onChange={(e) =>
-                  setUiCopy((prev) => ({
-                    ...prev,
-                    pendingBannerText: e.target.value,
-                  }))
-                }
-                placeholder="Aviso de invitaciones pendientes"
-                className="w-full rounded-xl border border-[#e6dcc8] bg-white px-3 py-1.5 text-xs"
-              />
-              <div className="flex flex-wrap gap-2">
+              <div className="flex gap-2">
                 <button
                   type="submit"
-                  className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-extrabold uppercase text-[#f3d18a]"
+                  className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                 >
-                  💾 Guardar textos
+                  Guardar textos
                 </button>
                 <button
                   type="button"
                   onClick={handleResetUiCopy}
-                  className="rounded-full border border-[#e6dcc8] bg-white px-3.5 py-1.5 text-xs font-bold"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs font-semibold"
                 >
-                  ↩️ Restaurar
+                  Restaurar
                 </button>
               </div>
             </form>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#6f6758]">🪪 Cartas</p>
-                <p className="mt-1 text-xl font-black">{adminAnalytics.totalProfiles}</p>
-                <p className="text-[11px] text-[#6f6758]">
-                  {adminAnalytics.approvedProfiles} aprob. · {adminAnalytics.pendingProfiles} pend.
-                </p>
+            <div className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-black">Todos los socios</h2>
+                {adminNotice && (
+                  <span className="text-xs font-semibold text-[#8d7443]">
+                    {adminNotice}
+                  </span>
+                )}
               </div>
-              <div className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#6f6758]">📸 Foto</p>
-                <p className="mt-1 text-xl font-black">{adminAnalytics.photoAdoptionPct}%</p>
-                <p className="text-[11px] text-[#6f6758]">
-                  {adminAnalytics.withPhotoCount} con foto
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#6f6758]">🔥 Tablero</p>
-                <p className="mt-1 text-xl font-black">{adminAnalytics.totalPosts}</p>
-                <p className="text-[11px] text-[#6f6758]">
-                  {adminAnalytics.totalReactions} reacciones
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#6f6758]">🤝 Entrenos</p>
-                <p className="mt-1 text-xl font-black">{adminAnalytics.totalRequests}</p>
-                <p className="text-[11px] text-[#6f6758]">
-                  {adminAnalytics.acceptedRequests} acep. · {adminAnalytics.pendingRequests} pend.
-                </p>
-              </div>
-            </div>
 
-            {adminAnalytics.topDisciplines.length > 0 && (
-              <div className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] p-3">
-                <p className="text-[10px] font-bold uppercase text-[#6f6758]">
-                  🏆 Top disciplinas
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {adminAnalytics.topDisciplines.map(([disc, count]) => (
-                    <span
-                      key={disc}
-                      className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f3d18a]"
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-[1fr_200px]">
+                <input
+                  type="text"
+                  value={adminSearch}
+                  onChange={(e) => setAdminSearch(e.target.value)}
+                  placeholder="Buscar por nombre, apodo o gimnasio..."
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
+                />
+                <select
+                  value={adminFilter}
+                  onChange={(e) => setAdminFilter(e.target.value)}
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
+                >
+                  <option value="all">Todos los estados</option>
+                  <option value="pending">Pendientes</option>
+                  <option value="approved">Aprobados</option>
+                  <option value="rejected">Rechazados</option>
+                  <option value="no_photo">Sin foto ({noPhotoCount})</option>
+                </select>
+              </div>
+
+              <div className="mt-4 divide-y divide-[#ece3d1]">
+                {adminFilteredProfiles.map((p) => {
+                  const isApproved = p.approval_status === 'approved';
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
                     >
-                      {disc} · {count}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
+                      <div className="flex min-w-0 items-center gap-3">
+                        <AvatarBadge profile={p} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold">{p.full_name}</p>
+                          <p className="truncate text-xs text-[#6f6758]">
+                            {p.role} · {p.primary_discipline} ·{' '}
+                            {p.fight_record || DEFAULT_RECORD}
+                          </p>
+                        </div>
+                      </div>
 
-            <div className="grid gap-2 sm:grid-cols-2">
-              <input
-                type="text"
-                value={adminSearch}
-                onChange={(e) => setAdminSearch(e.target.value)}
-                placeholder="Buscar socio, apodo o gym..."
-                className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-3 py-1.5 text-xs"
-              />
-              <select
-                value={adminFilter}
-                onChange={(e) => setAdminFilter(e.target.value)}
-                className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] px-2.5 py-1.5 text-xs font-bold"
-              >
-                <option value="all">Todas</option>
-                <option value="pending">Pendientes</option>
-                <option value="approved">Aprobadas</option>
-                <option value="rejected">Rechazadas</option>
-                <option value="no_photo">Sin foto ({noPhotoCount})</option>
-              </select>
-            </div>
-            {adminNotice && (
-              <p className="text-xs font-bold text-[#9c7a38]">{adminNotice}</p>
-            )}
-            <div className="space-y-2.5">
-              {adminFilteredProfiles.map((p) => {
-                const isApproved = p.approval_status === 'approved';
-                const hasPhoto = Boolean((p.photo_url || '').trim());
-                return (
-                  <div
-                    key={p.id}
-                    className="rounded-xl border border-[#e6dcc8] bg-[#faf6ee] p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-sm font-bold">
-                        {p.full_name}
-                        {!hasPhoto && (
-                          <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-[10px] text-[#9c7a38]">
-                            📷 Sin foto
-                          </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                          {(p.approval_status || 'pending').toUpperCase()}
+                        </span>
+                        {!isApproved && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id}
+                              onClick={() => handleSetApproval(p.id, 'approved')}
+                              className="rounded-lg bg-emerald-700 px-3 py-1 text-xs font-bold text-white"
+                            >
+                              Aprobar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id}
+                              onClick={() => handleSetApproval(p.id, 'rejected')}
+                              className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1 text-xs font-semibold"
+                            >
+                              Rechazar
+                            </button>
+                          </>
                         )}
-                      </p>
-                      <span className="shrink-0 rounded-full bg-[#161513] px-2 py-0.5 text-[10px] uppercase text-[#f3d18a]">
-                        {p.approval_status || 'pending'}
-                      </span>
+                        <button
+                          type="button"
+                          disabled={busyActionId === p.id}
+                          onClick={() => handleStartEdit(p)}
+                          className="rounded-lg border border-[#e5dac4] bg-white px-3 py-1 text-xs font-semibold"
+                        >
+                          Ver / Editar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyActionId === p.id}
+                          onClick={() => handleDeleteProfile(p)}
+                          className="rounded-lg border border-rose-700/25 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700"
+                        >
+                          Eliminar
+                        </button>
+                      </div>
                     </div>
-                    <p className="text-xs text-[#6f6758]">
-                      {p.role} · {p.primary_discipline} · {p.fight_record || DEFAULT_RECORD}
-                    </p>
-                    <div className="mt-2.5 flex flex-wrap gap-2">
-                      {!isApproved && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={busyActionId === p.id}
-                            onClick={() => handleSetApproval(p.id, 'approved')}
-                            className="flex-1 rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
-                          >
-                            ✅ Aprobar
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyActionId === p.id}
-                            onClick={() => handleSetApproval(p.id, 'rejected')}
-                            className="flex-1 rounded-full border border-[#e6dcc8] bg-white px-3 py-1.5 text-xs font-semibold"
-                          >
-                            ✖️ Rechazar
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        disabled={busyActionId === p.id}
-                        onClick={() => handleStartEdit(p)}
-                        className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
-                      >
-                        ✏️ Editar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyActionId === p.id}
-                        onClick={() => handleDeleteProfile(p)}
-                        className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"
-                      >
-                        🗑️ Eliminar
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </section>
         )}
@@ -2282,9 +2200,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={closeModal}
-                className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold uppercase text-[#f3d18a]"
+                className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold text-[#f3d18a]"
               >
-                ✕ Cerrar
+                Cerrar
               </button>
             </div>
             <CombatPosterCard
@@ -2303,7 +2221,7 @@ export default function App() {
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e6dcc8] bg-white/95 px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e5dac4] bg-white/95 px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
         {tabs.map((tab) => {
           const badge = getTabBadge(tab.id);
           return (
@@ -2311,16 +2229,16 @@ export default function App() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-1 py-1.5 text-[10px] font-extrabold ${
+              className={`relative flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-1 py-1.5 text-[10px] font-bold ${
                 activeTab === tab.id
-                  ? 'bg-[#161513] text-[#f3d18a]'
+                  ? 'bg-[#faf6ee] text-[#161513] ring-1 ring-[#d6c29a]'
                   : 'text-[#6f6758]'
               }`}
             >
               <span className="text-sm leading-none">{tab.icon}</span>
               <span className="mt-0.5 truncate">{tab.label}</span>
               {badge > 0 && (
-                <span className="absolute right-1.5 top-1 rounded-full bg-[#c6a769] px-1 text-[9px] font-black text-[#161513]">
+                <span className="absolute right-1.5 top-1 rounded-full bg-[#161513] px-1 text-[9px] font-bold text-[#f3d18a]">
                   {badge}
                 </span>
               )}
