@@ -29,7 +29,7 @@ const ACTIVITY_TYPES = [
   'Seminario',
   'Aviso de gym',
 ];
-const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Rechazada'];
+const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 
@@ -343,6 +343,7 @@ export default function App() {
   const [postFeedback, setPostFeedback] = useState('');
 
   const [requests, setRequests] = useState([]);
+  const [inboxMode, setInboxMode] = useState('received');
   const [statusFilter, setStatusFilter] = useState('Todas');
   const [adminFilter, setAdminFilter] = useState('all');
   const [adminNotice, setAdminNotice] = useState('');
@@ -416,7 +417,7 @@ export default function App() {
         .order('created_at', { ascending: false }),
       supabase
         .from('sparring_requests')
-        .select('id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status')
+        .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status')
         .order('created_at', { ascending: false }),
     ]);
 
@@ -440,19 +441,6 @@ export default function App() {
     if (!reqRes.error) setRequests(reqRes.data || []);
     setLoadingProfiles(false);
   }
-
-  useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
-    const key = 'combatcv_pwa_fix_v2';
-    if (isStandalone && !sessionStorage.getItem(key)) {
-      sessionStorage.setItem(key, '1');
-      const url = new URL(window.location.href);
-      url.searchParams.set('pwa', '1');
-      window.location.replace(url.toString());
-    }
-  }, []);
 
   useEffect(() => {
     if (availableTargets.length === 0) {
@@ -545,10 +533,23 @@ export default function App() {
     });
   }, [visibleCommunityProfiles, searchQuery, selectedDiscipline, selectedRole]);
 
+  const receivedRequests = useMemo(() => {
+    if (!sessionUser) return [];
+    return requests.filter(
+      (r) => myProfile && r.target_profile_id === myProfile.id
+    );
+  }, [requests, sessionUser, myProfile]);
+
+  const sentRequests = useMemo(() => {
+    if (!sessionUser) return [];
+    return requests.filter((r) => r.requester_user_id === sessionUser.id);
+  }, [requests, sessionUser]);
+
   const filteredRequests = useMemo(() => {
-    if (statusFilter === 'Todas') return requests;
-    return requests.filter((r) => (r.status || 'Pendiente') === statusFilter);
-  }, [requests, statusFilter]);
+    const base = inboxMode === 'received' ? receivedRequests : sentRequests;
+    if (statusFilter === 'Todas') return base;
+    return base.filter((r) => (r.status || 'Pendiente') === statusFilter);
+  }, [inboxMode, receivedRequests, sentRequests, statusFilter]);
 
   function canManageProfile(profile) {
     if (!sessionUser) return false;
@@ -873,7 +874,7 @@ export default function App() {
     setRequestDiscipline(post.discipline || DISCIPLINES[0]);
     setZoneNote(post.zone_note || 'CDMX');
     setRequestMessage(
-      `Invitación / pase para ${post.activity_type} (${post.club_name || post.author_name})${
+      `Sparring suave / pase para ${post.activity_type} (${post.club_name || post.author_name})${
         post.event_date ? ` · ${post.event_date}` : ''
       }.`
     );
@@ -895,6 +896,10 @@ export default function App() {
     setRequestError('');
     setRequestFeedback('');
 
+    if (!sessionUser) {
+      setRequestError('Inicia sesión en Mi carta para enviar solicitudes privadas.');
+      return;
+    }
     const sender = (requesterName.trim() || myProfile?.full_name || '').trim();
     if (!sender) {
       setRequestError('Escribe tu nombre o club.');
@@ -913,12 +918,14 @@ export default function App() {
     setSendingRequest(true);
     const { error } = await supabase.from('sparring_requests').insert([
       {
+        requester_user_id: sessionUser.id,
         requester_name: sender,
         target_profile_id: target.id,
         target_name: target.full_name,
         discipline: requestDiscipline,
         zone_note: zoneNote.trim() || 'CDMX',
         message: requestMessage.trim(),
+        status: 'Pendiente',
       },
     ]);
     setSendingRequest(false);
@@ -927,7 +934,8 @@ export default function App() {
       return;
     }
     setRequestMessage('');
-    setRequestFeedback('Invitación enviada.');
+    setInboxMode('sent');
+    setRequestFeedback('Invitación enviada. Aparece como Pendiente.');
     await loadAll();
   }
 
@@ -944,7 +952,7 @@ export default function App() {
       setRequestError(`No se pudo actualizar: ${error.message}`);
       return;
     }
-    setRequestFeedback(`Solicitud marcada como ${status}.`);
+    setRequestFeedback(`Invitación ${status.toLowerCase()}.`);
     await loadAll();
   }
 
@@ -1052,7 +1060,7 @@ export default function App() {
               Open mats, sparrings abiertos y cartas de combate en CDMX.
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[#5c5447]">
-              Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones y gestiona tu carta validada.
+              Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
@@ -1328,9 +1336,13 @@ export default function App() {
           <div className="space-y-4">
             <section className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4">
               <h2 className="text-base font-black uppercase">
-                Invitar club o pedir sparring
+                Invitar a sparring (privado)
               </h2>
-              {availableTargets.length === 0 ? (
+              {!sessionUser ? (
+                <p className="mt-2 text-sm text-[#6f6758]">
+                  Inicia sesión en <strong>Mi carta</strong> para enviar y recibir invitaciones privadas.
+                </p>
+              ) : availableTargets.length === 0 ? (
                 <p className="mt-2 text-sm text-[#6f6758]">
                   No hay otros perfiles aprobados disponibles todavía.
                 </p>
@@ -1380,7 +1392,7 @@ export default function App() {
                     rows={2}
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
-                    placeholder="Mensaje de invitación o sparring..."
+                    placeholder="Ej. Sparring suave, 3 rounds de boxeo..."
                     className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
                   {requestError && (
@@ -1405,8 +1417,31 @@ export default function App() {
             </section>
 
             <section className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-black uppercase">Solicitudes</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setInboxMode('received')}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase ${
+                      inboxMode === 'received'
+                        ? 'bg-[#161513] text-[#f7f2e7]'
+                        : 'bg-white text-[#6f6758]'
+                    }`}
+                  >
+                    Recibidas ({receivedRequests.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInboxMode('sent')}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-extrabold uppercase ${
+                      inboxMode === 'sent'
+                        ? 'bg-[#161513] text-[#f7f2e7]'
+                        : 'bg-white text-[#6f6758]'
+                    }`}
+                  >
+                    Enviadas ({sentRequests.length})
+                  </button>
+                </div>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -1420,42 +1455,73 @@ export default function App() {
                   ))}
                 </select>
               </div>
-              <ul className="mt-3 space-y-2.5">
-                {filteredRequests.map((req) => (
-                  <li
-                    key={req.id}
-                    className="rounded-xl border border-[#e0d4bc] bg-white p-3.5"
-                  >
-                    <p className="text-sm font-bold">
-                      {req.requester_name} → {req.target_name}
-                    </p>
-                    <p className="text-xs text-[#6f6758]">
-                      {req.discipline} · {req.status || 'Pendiente'}
-                    </p>
-                    {req.message && (
-                      <p className="mt-1 text-xs text-[#3a352c]">{req.message}</p>
-                    )}
-                    <div className="mt-2.5 flex gap-2">
-                      <button
-                        type="button"
-                        disabled={busyActionId === req.id}
-                        onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
-                        className="flex-1 rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
+
+              {!sessionUser ? (
+                <p className="mt-3 text-sm text-[#6f6758]">
+                  Solo tú ves tus invitaciones cuando inicias sesión.
+                </p>
+              ) : filteredRequests.length === 0 ? (
+                <p className="mt-3 text-sm text-[#6f6758]">
+                  {inboxMode === 'received'
+                    ? 'No tienes invitaciones recibidas.'
+                    : 'No has enviado invitaciones.'}
+                </p>
+              ) : (
+                <ul className="mt-3 space-y-2.5">
+                  {filteredRequests.map((req) => {
+                    const status = req.status || 'Pendiente';
+                    return (
+                      <li
+                        key={req.id}
+                        className="rounded-xl border border-[#e0d4bc] bg-white p-3.5"
                       >
-                        Aceptar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyActionId === req.id}
-                        onClick={() => handleUpdateRequestStatus(req.id, 'Rechazada')}
-                        className="flex-1 rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3 py-1.5 text-xs font-semibold"
-                      >
-                        Rechazar
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-bold">
+                            {inboxMode === 'received'
+                              ? `De: ${req.requester_name}`
+                              : `Para: ${req.target_name}`}
+                          </p>
+                          <span className="rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#f3d18a]">
+                            {status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#6f6758]">
+                          {req.discipline} · {req.zone_note || 'CDMX'}
+                        </p>
+                        {req.message && (
+                          <p className="mt-1.5 text-xs text-[#3a352c]">
+                            “{req.message}”
+                          </p>
+                        )}
+                        {inboxMode === 'received' && status === 'Pendiente' && (
+                          <div className="mt-2.5 flex gap-2">
+                            <button
+                              type="button"
+                              disabled={busyActionId === req.id}
+                              onClick={() =>
+                                handleUpdateRequestStatus(req.id, 'Aceptada')
+                              }
+                              className="flex-1 rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
+                            >
+                              Aceptar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyActionId === req.id}
+                              onClick={() =>
+                                handleUpdateRequestStatus(req.id, 'Declinada')
+                              }
+                              className="flex-1 rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3 py-1.5 text-xs font-semibold"
+                            >
+                              Declinar
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
           </div>
         )}
