@@ -82,13 +82,13 @@ function getLevelNumber(level) {
 
 function getMedalLabel(level) {
   const map = {
-    Principiante: 'Medalla Marfil',
-    Intermedio: 'Medalla Bronce',
-    Avanzado: 'Medalla Plata',
-    Competidor: 'Medalla Oro',
-    Profesional: 'Medalla Rainbow',
+    Principiante: 'Principiante',
+    Intermedio: 'Intermedio',
+    Avanzado: 'Avanzado',
+    Competidor: 'Competidor',
+    Profesional: 'Profesional',
   };
-  return map[level] || 'Medalla Marfil';
+  return map[level] || 'Principiante';
 }
 
 function getCardShareUrl(profileId) {
@@ -137,7 +137,7 @@ function CombatPosterCard({
   copiedId,
 }) {
   const levelCode = getLevelNumber(profile.skill_level);
-  const medal = getMedalLabel(profile.skill_level);
+  const levelLabel = getMedalLabel(profile.skill_level);
   const codeTag = `COMBAT-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
   const isApproved = profile.approval_status === 'approved';
   const isRejected = profile.approval_status === 'rejected';
@@ -154,7 +154,7 @@ function CombatPosterCard({
             {(profile.full_name || 'C')[0].toUpperCase()}
           </span>
           <span className="truncate rounded-full bg-[#161513] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#f7f2e7]">
-            {profile.skill_level || 'Iniciado'} · {medal}
+            {isApproved ? `Verificado · ${levelLabel}` : levelLabel}
           </span>
         </div>
         {isMine && (
@@ -330,7 +330,7 @@ function CommunityRowCard({
   onOpen,
 }) {
   const isFeatured = profile.skill_level === 'Profesional';
-  const medal = getMedalLabel(profile.skill_level);
+  const levelLabel = getMedalLabel(profile.skill_level);
   const recordText = (profile.fight_record || DEFAULT_RECORD).trim();
   const profileDisciplines = getProfileDisciplines(profile);
 
@@ -375,9 +375,7 @@ function CommunityRowCard({
         <span className="truncate border-x border-white/15">
           {requestsCount} entr.
         </span>
-        <span className="truncate text-[#f3d18a]">
-          {medal.replace('Medalla ', '')}
-        </span>
+        <span className="truncate text-[#f3d18a]">{levelLabel}</span>
       </div>
     </button>
   );
