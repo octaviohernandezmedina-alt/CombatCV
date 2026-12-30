@@ -585,6 +585,14 @@ export default function App() {
     return statusFilter === 'Todas' ? base : base.filter((r) => (r.status || 'Pendiente') === statusFilter);
   }, [inboxMode, receivedRequests, sentRequests, statusFilter]);
 
+  function closeProfileModal() {
+    setSelectedProfile(null);
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('card')) {
+      window.history.replaceState({}, '', `${window.location.pathname}`);
+    }
+  }
+
   function saveCookiePrefs(nextPrefs) {
     const clean = { ...DEFAULT_COOKIE_PREFS, ...nextPrefs, essential: true };
     setCookiePrefs(clean);
@@ -613,8 +621,16 @@ export default function App() {
     if (!settingsRes.error && Array.isArray(settingsRes.data)) {
       const copyRow = settingsRes.data.find((r) => r.key === 'ui_copy');
       const themeRow = settingsRes.data.find((r) => r.key === 'ui_theme');
-      if (copyRow?.value) setUiCopy({ ...DEFAULT_UI_COPY, ...copyRow.value });
-      if (themeRow?.value) setUiTheme({ ...DEFAULT_UI_THEME, ...themeRow.value });
+      if (copyRow?.value) {
+        const nextCopy = { ...DEFAULT_UI_COPY, ...copyRow.value };
+        setUiCopy(nextCopy);
+        try { localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(nextCopy)); } catch {}
+      }
+      if (themeRow?.value) {
+        const nextTheme = { ...DEFAULT_UI_THEME, ...themeRow.value };
+        setUiTheme(nextTheme);
+        try { localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(nextTheme)); } catch {}
+      }
     }
     if (!pRes.error) {
       const list = pRes.data || [];
@@ -1560,30 +1576,47 @@ export default function App() {
       </main>
 
       {selectedProfile && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center" onClick={() => setSelectedProfile(null)}>
-          <div className="max-h-[96vh] w-full max-w-md overflow-y-auto pb-[env(safe-area-inset-bottom)] [scrollbar-width:none]" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-2 flex justify-end">
-              <button type="button" onClick={() => setSelectedProfile(null)} className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold uppercase text-[#f7f2e7]">Cerrar</button>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-2.5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={closeProfileModal}
+        >
+          <div
+            className="flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-[28px] border border-[#dfd2b8] bg-[#f7f2e7] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-[#e0d4bc] bg-[#fbf8f1]/95 px-4 py-2.5 backdrop-blur">
+              <span className="truncate text-xs font-black uppercase tracking-wider text-[#161513]">
+                {selectedProfile.full_name}
+              </span>
+              <button
+                type="button"
+                onClick={closeProfileModal}
+                className="shrink-0 rounded-full bg-[#161513] px-4 py-1.5 text-xs font-extrabold uppercase text-[#f7f2e7] active:scale-95"
+              >
+                Cerrar
+              </button>
             </div>
-            <CombatPosterCard
-              profile={selectedProfile}
-              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
-              postsCount={postsCountByProfile[selectedProfile.id] || 0}
-              canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
-              isMine={isOwnProfile(selectedProfile)}
-              onSparrow={(p) => { setSelectedProfile(null); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
-              onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
-              onEdit={handleStartEdit}
-              onDelete={async (p) => { if (!window.confirm('¿Borrar?')) return; await supabase.from('profiles').delete().eq('id', p.id); setSelectedProfile(null); await loadAll(); }}
-              copiedId={copiedId}
-            />
+            <div className="overflow-y-auto overscroll-contain p-3 pb-6 [scrollbar-width:none]">
+              <CombatPosterCard
+                profile={selectedProfile}
+                requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
+                postsCount={postsCountByProfile[selectedProfile.id] || 0}
+                canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
+                isMine={isOwnProfile(selectedProfile)}
+                onSparrow={(p) => { closeProfileModal(); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
+                onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
+                onEdit={handleStartEdit}
+                onDelete={async (p) => { if (!window.confirm('¿Borrar?')) return; await supabase.from('profiles').delete().eq('id', p.id); closeProfileModal(); await loadAll(); }}
+                copiedId={copiedId}
+              />
+            </div>
           </div>
         </div>
       )}
 
       <nav style={{ backgroundColor: uiTheme.surfaceColor }} className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-[#e0d4bc] px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
         {tabs.map((tab) => (
-          <button key={tab.id} type="button" onClick={() => { setSelectedProfile(null); setActiveTab(tab.id); }} className={`flex flex-1 flex-col items-center rounded-xl py-1.5 text-[10px] font-extrabold ${activeTab === tab.id ? 'bg-[#161513] text-[#f7f2e7]' : 'opacity-75'}`}>
+          <button key={tab.id} type="button" onClick={() => { closeProfileModal(); setActiveTab(tab.id); }} className={`flex flex-1 flex-col items-center rounded-xl py-1.5 text-[10px] font-extrabold ${activeTab === tab.id ? 'bg-[#161513] text-[#f7f2e7]' : 'opacity-75'}`}>
             <span>{tab.icon}</span>
             <span className="mt-0.5 truncate">{tab.label}</span>
           </button>
