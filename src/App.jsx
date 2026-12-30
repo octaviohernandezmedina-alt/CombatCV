@@ -30,15 +30,6 @@ const ACTIVITY_TYPES = [
   'Aviso de gym',
 ];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
-const DAYS_OF_WEEK = [
-  'Lunes',
-  'Martes',
-  'Miércoles',
-  'Jueves',
-  'Viernes',
-  'Sábado',
-  'Domingo',
-];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
@@ -428,8 +419,8 @@ export default function App() {
   const [inboxMode, setInboxMode] = useState('received');
   const [statusFilter, setStatusFilter] = useState('Todas');
   const [acceptingRequestId, setAcceptingRequestId] = useState('');
-  const [acceptDay, setAcceptDay] = useState('Sábado');
   const [acceptDate, setAcceptDate] = useState('');
+  const [acceptTime, setAcceptTime] = useState('12:00');
   const [acceptPlace, setAcceptPlace] = useState('');
 
   const [adminFilter, setAdminFilter] = useState('all');
@@ -466,8 +457,8 @@ export default function App() {
   const [requesterName, setRequesterName] = useState('');
   const [targetProfileId, setTargetProfileId] = useState('');
   const [requestDiscipline, setRequestDiscipline] = useState(DISCIPLINES[0]);
-  const [requestDay, setRequestDay] = useState('Sábado');
   const [requestDate, setRequestDate] = useState('');
+  const [requestTime, setRequestTime] = useState('12:00');
   const [zoneNote, setZoneNote] = useState('');
   const [requestMessage, setRequestMessage] = useState('');
   const [sendingRequest, setSendingRequest] = useState(false);
@@ -579,7 +570,7 @@ export default function App() {
         .order('created_at', { ascending: false }),
       supabase
         .from('sparring_requests')
-        .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status, agreed_day, agreed_date, agreed_place')
+        .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status, agreed_time, agreed_date, agreed_place')
         .order('created_at', { ascending: false }),
       supabase
         .from('app_settings')
@@ -1115,11 +1106,9 @@ export default function App() {
     }
     setRequestError('');
     setRequestDiscipline(post.discipline || DISCIPLINES[0]);
-    setZoneNote(post.zone_note || '');
+    setZoneNote(post.club_name || post.zone_note || '');
     setRequestMessage(
-      `Técnica suave / pase para ${post.activity_type} (${post.club_name || post.author_name})${
-        post.event_date ? ` · ${post.event_date}` : ''
-      }.`
+      `Técnica suave, 3 rounds (${post.activity_type}${post.club_name ? ` · ${post.club_name}` : ''}).`
     );
     setActiveTab('Encuentros');
   }
@@ -1157,8 +1146,15 @@ export default function App() {
       setRequestError('No puedes enviarte una invitación para entrenar juntos a ti mismo.');
       return;
     }
-    if (!requestDay.trim() || !requestDate.trim() || !zoneNote.trim() || !requestMessage.trim()) {
-      setRequestError('Completa día, fecha, lugar y una pequeña descripción para enviar la invitación.');
+    if (
+      !requestDate.trim() ||
+      !requestTime.trim() ||
+      !zoneNote.trim() ||
+      !requestMessage.trim()
+    ) {
+      setRequestError(
+        'Completa fecha, hora, lugar (nombre del gimnasio) y descripción para enviar.'
+      );
       return;
     }
 
@@ -1170,8 +1166,8 @@ export default function App() {
         target_profile_id: target.id,
         target_name: target.full_name,
         discipline: requestDiscipline,
-        agreed_day: requestDay.trim(),
         agreed_date: requestDate.trim(),
+        agreed_time: requestTime.trim(),
         agreed_place: zoneNote.trim(),
         zone_note: zoneNote.trim(),
         message: requestMessage.trim(),
@@ -1186,15 +1182,15 @@ export default function App() {
     setRequestDate('');
     setRequestMessage('');
     setInboxMode('sent');
-    setRequestFeedback('Invitación enviada con día, fecha, lugar y detalles.');
+    setRequestFeedback('Invitación enviada con fecha, hora, lugar y descripción.');
     await loadAll();
   }
 
   function openAcceptForm(req) {
     setRequestError('');
     setAcceptingRequestId(req.id);
-    setAcceptDay(req.agreed_day || 'Sábado');
     setAcceptDate(req.agreed_date || '');
+    setAcceptTime(req.agreed_time || '12:00');
     setAcceptPlace(req.agreed_place || req.zone_note || myProfile?.gym_name || '');
   }
 
@@ -1202,8 +1198,8 @@ export default function App() {
     setRequestError('');
     setRequestFeedback('');
 
-    if (!acceptDay.trim() || !acceptDate.trim() || !acceptPlace.trim()) {
-      setRequestError('Confirma día, fecha y lugar para aceptar.');
+    if (!acceptDate.trim() || !acceptTime.trim() || !acceptPlace.trim()) {
+      setRequestError('Confirma fecha, hora y lugar para aceptar.');
       return;
     }
 
@@ -1212,8 +1208,8 @@ export default function App() {
       .from('sparring_requests')
       .update({
         status: 'Aceptada',
-        agreed_day: acceptDay.trim(),
         agreed_date: acceptDate.trim(),
+        agreed_time: acceptTime.trim(),
         agreed_place: acceptPlace.trim(),
         zone_note: acceptPlace.trim(),
       })
@@ -1259,7 +1255,7 @@ export default function App() {
     setSelectedProfile(null);
     setTargetProfileId(profile.id);
     setRequestDiscipline(discs[0] || DISCIPLINES[0]);
-    setZoneNote(profile.gym_name || profile.city_zone || '');
+    setZoneNote(profile.gym_name || '');
     setActiveTab('Encuentros');
   }
 
@@ -1699,6 +1695,7 @@ export default function App() {
                       value={requesterName || myProfile?.full_name || ''}
                       onChange={(e) => setRequesterName(e.target.value)}
                       placeholder="Tu nombre o club"
+                      required
                       className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                     />
                     <select
@@ -1725,21 +1722,18 @@ export default function App() {
                         </option>
                       ))}
                     </select>
-                    <select
-                      value={requestDay}
-                      onChange={(e) => setRequestDay(e.target.value)}
-                      className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
-                    >
-                      {DAYS_OF_WEEK.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
                     <input
                       type="date"
                       value={requestDate}
                       onChange={(e) => setRequestDate(e.target.value)}
+                      required
+                      className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                    />
+                    <input
+                      type="time"
+                      value={requestTime}
+                      onChange={(e) => setRequestTime(e.target.value)}
+                      required
                       className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                     />
                   </div>
@@ -1747,7 +1741,8 @@ export default function App() {
                     type="text"
                     value={zoneNote}
                     onChange={(e) => setZoneNote(e.target.value)}
-                    placeholder="Lugar o gimnasio (obligatorio, ej. Libra por Libra · Polanco)"
+                    placeholder="Lugar (nombre del gimnasio, obligatorio)"
+                    required
                     className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
                   <textarea
@@ -1755,6 +1750,7 @@ export default function App() {
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
                     placeholder="Descripción obligatoria (ej. técnica suave, 3 rounds)"
+                    required
                     className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
                   {requestError && (
@@ -1856,8 +1852,8 @@ export default function App() {
                         </div>
                         <p className="text-xs text-[#6f6758]">
                           {req.discipline}
-                          {(req.agreed_day || req.agreed_date) &&
-                            ` · ${req.agreed_day || ''} ${req.agreed_date || ''}`}
+                          {req.agreed_date ? ` · ${req.agreed_date}` : ''}
+                          {req.agreed_time ? ` · ${req.agreed_time}` : ''}
                           {` · ${placeText}`}
                         </p>
                         {req.message && (
@@ -1872,7 +1868,7 @@ export default function App() {
                               Encuentro confirmado
                             </p>
                             <p className="mt-0.5 font-semibold">
-                              {req.agreed_day || '—'} · {req.agreed_date || '—'} · {placeText}
+                              {req.agreed_date || '—'} · {req.agreed_time || '—'} · {placeText}
                             </p>
                           </div>
                         )}
@@ -1901,24 +1897,19 @@ export default function App() {
                             ) : (
                               <div className="space-y-2 rounded-xl border border-[#d6c29a] bg-[#fbf8f1] p-3">
                                 <p className="text-xs font-black uppercase text-[#8d7443]">
-                                  Confirma día, fecha y lugar
+                                  Confirma fecha, hora y lugar
                                 </p>
                                 <div className="grid gap-2 sm:grid-cols-2">
-                                  <select
-                                    value={acceptDay}
-                                    onChange={(e) => setAcceptDay(e.target.value)}
-                                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-semibold"
-                                  >
-                                    {DAYS_OF_WEEK.map((d) => (
-                                      <option key={d} value={d}>
-                                        {d}
-                                      </option>
-                                    ))}
-                                  </select>
                                   <input
                                     type="date"
                                     value={acceptDate}
                                     onChange={(e) => setAcceptDate(e.target.value)}
+                                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-semibold"
+                                  />
+                                  <input
+                                    type="time"
+                                    value={acceptTime}
+                                    onChange={(e) => setAcceptTime(e.target.value)}
                                     className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-semibold"
                                   />
                                 </div>
@@ -1926,7 +1917,7 @@ export default function App() {
                                   type="text"
                                   value={acceptPlace}
                                   onChange={(e) => setAcceptPlace(e.target.value)}
-                                  placeholder="Lugar o gimnasio"
+                                  placeholder="Lugar (nombre del gimnasio)"
                                   className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs"
                                 />
                                 <div className="flex gap-2">
@@ -2425,44 +2416,4 @@ export default function App() {
             </div>
             <CombatPosterCard
               profile={selectedProfile}
-              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
-              postsCount={postsCountByProfile[selectedProfile.id] || 0}
-              canManage={canManageProfile(selectedProfile)}
-              isMine={Boolean(sessionUser && selectedProfile.user_id === sessionUser.id)}
-              onSparrow={startRequestForProfile}
-              onShare={handleShareCard}
-              onEdit={handleStartEdit}
-              onDelete={handleDeleteProfile}
-              copiedId={copiedId}
-            />
-          </div>
-        </div>
-      )}
-
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e0d4bc] bg-[#fbf8f1]/95 px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
-        {tabs.map((tab) => {
-          const badge = getTabBadge(tab.id);
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`relative min-w-0 flex-1 truncate rounded-xl px-1.5 py-2 text-[10px] font-extrabold ${
-                activeTab === tab.id
-                  ? 'bg-[#161513] text-[#f7f2e7]'
-                  : 'text-[#6f6758]'
-              }`}
-            >
-              <span>{tab.label}</span>
-              {badge > 0 && (
-                <span className="ml-1 inline-block rounded-full bg-[#c6a769] px-1 text-[9px] font-black text-[#161513]">
-                  {badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-    </div>
-  );
-}
+              requestsCount={requestsCountByProfile[selectedProfile.id] ||
