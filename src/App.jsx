@@ -162,14 +162,22 @@ function CombatPosterCard({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 rounded-2xl bg-[#161513] py-3 text-center text-[#f7f2e7]">
-        <div className="border-r border-white/15 px-3">
+      <div className="mt-3 grid grid-cols-3 rounded-2xl bg-[#161513] py-3 text-center text-[#f7f2e7]">
+        <div className="border-r border-white/15 px-2">
           <p className="text-lg font-black text-[#f3d18a]">{requestsCount}</p>
           <p className="text-[10px] font-bold uppercase tracking-wider text-white/75">
             Entrenos
           </p>
         </div>
-        <div className="px-3">
+        <div className="border-r border-white/15 px-2">
+          <p className="truncate text-sm font-black text-[#f3d18a]">
+            {profile.weight_class || '—'}
+          </p>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-white/75">
+            Peso
+          </p>
+        </div>
+        <div className="px-2">
           <p className="truncate text-sm font-black text-[#f3d18a]">
             {profile.city_zone || 'CDMX'}
           </p>
@@ -183,9 +191,26 @@ function CombatPosterCard({
         <h3 className="text-xl font-black tracking-tight text-[#161513]">
           {profile.full_name}
         </h3>
+        {profile.nickname && (
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#8d7443]">
+            “{profile.nickname}”
+          </p>
+        )}
         <p className="mt-0.5 text-xs text-[#6f6758]">
           {codeTag} · {profile.primary_discipline}
+          {profile.height_cm ? ` · ${profile.height_cm} cm` : ''}
         </p>
+
+        {(profile.gym_name || profile.schedule_note) && (
+          <div className="mt-2 rounded-xl border border-[#e3d7be] bg-[#fbf8f1] px-3 py-2 text-xs text-[#3a352c]">
+            {profile.gym_name && (
+              <p className="font-bold">Gimnasio: {profile.gym_name}</p>
+            )}
+            {profile.schedule_note && (
+              <p className="text-[#6f6758]">Horarios: {profile.schedule_note}</p>
+            )}
+          </div>
+        )}
 
         {!isApproved && (
           <p
@@ -283,7 +308,10 @@ function CommunityRowCard({
         <AvatarBadge profile={profile} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-black">{profile.full_name}</p>
+            <p className="truncate text-sm font-black">
+              {profile.full_name}
+              {profile.nickname ? ` “${profile.nickname}”` : ''}
+            </p>
             {isMine && (
               <span className="shrink-0 rounded-full bg-[#161513] px-2 py-0.5 text-[9px] font-bold uppercase text-[#f3d18a]">
                 Tú
@@ -295,7 +323,9 @@ function CommunityRowCard({
               isFeatured ? 'text-white/75' : 'text-[#6f6758]'
             }`}
           >
-            {profile.primary_discipline} · {profile.city_zone || 'CDMX'}
+            {profile.primary_discipline}
+            {profile.weight_class ? ` · ${profile.weight_class}` : ''} ·{' '}
+            {profile.gym_name || profile.city_zone || 'CDMX'}
           </p>
         </div>
       </div>
@@ -355,9 +385,14 @@ export default function App() {
 
   const [editingId, setEditingId] = useState('');
   const [fullName, setFullName] = useState('');
+  const [nickname, setNickname] = useState('');
   const [role, setRole] = useState(ROLES[0]);
   const [skillLevel, setSkillLevel] = useState(SKILL_LEVELS[0]);
   const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
+  const [weightClass, setWeightClass] = useState('');
+  const [heightCm, setHeightCm] = useState('');
+  const [gymName, setGymName] = useState('');
+  const [scheduleNote, setScheduleNote] = useState('');
   const [cityZone, setCityZone] = useState('CDMX');
   const [photoUrl, setPhotoUrl] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
@@ -409,7 +444,7 @@ export default function App() {
     const [pRes, postRes, reqRes] = await Promise.all([
       supabase
         .from('profiles')
-        .select('id, user_id, full_name, role, skill_level, primary_discipline, city_zone, photo_url, bio, approval_status')
+        .select('id, user_id, full_name, nickname, role, skill_level, primary_discipline, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
         .order('created_at', { ascending: false }),
       supabase
         .from('activity_posts')
@@ -528,7 +563,7 @@ export default function App() {
       const okDisc =
         selectedDiscipline === 'Todas' || p.primary_discipline === selectedDiscipline;
       const okRole = selectedRole === 'Todos' || (p.role || 'Atleta') === selectedRole;
-      const text = `${p.full_name || ''} ${p.city_zone || ''} ${p.bio || ''}`.toLowerCase();
+      const text = `${p.full_name || ''} ${p.nickname || ''} ${p.gym_name || ''} ${p.city_zone || ''} ${p.bio || ''}`.toLowerCase();
       return okDisc && okRole && (!q || text.includes(q));
     });
   }, [visibleCommunityProfiles, searchQuery, selectedDiscipline, selectedRole]);
@@ -622,9 +657,14 @@ export default function App() {
   function resetProfileForm() {
     setEditingId('');
     setFullName('');
+    setNickname('');
     setRole(ROLES[0]);
     setSkillLevel(SKILL_LEVELS[0]);
     setPrimaryDiscipline(DISCIPLINES[0]);
+    setWeightClass('');
+    setHeightCm('');
+    setGymName('');
+    setScheduleNote('');
     setCityZone('CDMX');
     setPhotoUrl('');
     setPhotoFile(null);
@@ -636,9 +676,14 @@ export default function App() {
     setSelectedProfile(null);
     setEditingId(profile.id);
     setFullName(profile.full_name || '');
+    setNickname(profile.nickname || '');
     setRole(profile.role || ROLES[0]);
     setSkillLevel(profile.skill_level || SKILL_LEVELS[0]);
     setPrimaryDiscipline(profile.primary_discipline || DISCIPLINES[0]);
+    setWeightClass(profile.weight_class || '');
+    setHeightCm(profile.height_cm || '');
+    setGymName(profile.gym_name || '');
+    setScheduleNote(profile.schedule_note || '');
     setCityZone(profile.city_zone || 'CDMX');
     setPhotoUrl(profile.photo_url || '');
     setPhotoFile(null);
@@ -765,9 +810,14 @@ export default function App() {
 
     const payload = {
       full_name: fullName.trim(),
+      nickname: nickname.trim(),
       role,
       skill_level: skillLevel,
       primary_discipline: primaryDiscipline,
+      weight_class: weightClass.trim(),
+      height_cm: heightCm.trim(),
+      gym_name: gymName.trim(),
+      schedule_note: scheduleNote.trim(),
       city_zone: cityZone.trim() || 'CDMX',
       photo_url: finalPhotoUrl,
       bio: bio.trim(),
@@ -818,7 +868,7 @@ export default function App() {
         author_name: author,
         author_role: myProfile?.role || 'Atleta',
         profile_id: myProfile?.id || null,
-        club_name: (postClub.trim() || author).trim(),
+        club_name: (postClub.trim() || myProfile?.gym_name || author).trim(),
         event_date: postDate.trim(),
         level_tag: postLevelTag,
         discipline: postDiscipline,
@@ -996,9 +1046,14 @@ export default function App() {
   const previewProfile = {
     id: editingId || 'preview',
     full_name: fullName.trim() || 'Tu nombre',
+    nickname: nickname.trim(),
     role,
     skill_level: skillLevel,
     primary_discipline: primaryDiscipline,
+    weight_class: weightClass.trim(),
+    height_cm: heightCm.trim(),
+    gym_name: gymName.trim(),
+    schedule_note: scheduleNote.trim(),
     city_zone: cityZone.trim() || 'CDMX',
     photo_url: photoPreview || photoUrl.trim(),
     bio: bio.trim() || 'Disponible para entrenar juntos en CDMX.',
@@ -1113,7 +1168,7 @@ export default function App() {
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <input
                     type="text"
-                    value={postClub || myProfile?.full_name || ''}
+                    value={postClub || myProfile?.gym_name || myProfile?.full_name || ''}
                     onChange={(e) => setPostClub(e.target.value)}
                     placeholder="Club / gimnasio anfitrión"
                     className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
@@ -1280,7 +1335,7 @@ export default function App() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Buscar nombre o zona..."
+                  placeholder="Buscar nombre, apodo o gym..."
                   className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                 />
                 <select
@@ -1634,13 +1689,22 @@ export default function App() {
                     {editingId ? 'Editar carta' : 'Completar mi carta'}
                   </h2>
                   <form onSubmit={handleSaveProfile} className="mt-3 space-y-2.5">
-                    <input
-                      type="text"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Nombre completo"
-                      className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
-                    />
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Nombre completo"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="text"
+                        value={nickname}
+                        onChange={(e) => setNickname(e.target.value)}
+                        placeholder="Apodo (opcional)"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <select
                         value={role}
@@ -1665,7 +1729,7 @@ export default function App() {
                         ))}
                       </select>
                     </div>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="grid gap-2.5 sm:grid-cols-3">
                       <select
                         value={primaryDiscipline}
                         onChange={(e) => setPrimaryDiscipline(e.target.value)}
@@ -1677,6 +1741,36 @@ export default function App() {
                           </option>
                         ))}
                       </select>
+                      <input
+                        type="text"
+                        value={weightClass}
+                        onChange={(e) => setWeightClass(e.target.value)}
+                        placeholder="Peso (ej. 70 kg / Gallo)"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="text"
+                        value={heightCm}
+                        onChange={(e) => setHeightCm(e.target.value)}
+                        placeholder="Estatura (ej. 175)"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      <input
+                        type="text"
+                        value={gymName}
+                        onChange={(e) => setGymName(e.target.value)}
+                        placeholder="Gimnasio base"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="text"
+                        value={scheduleNote}
+                        onChange={(e) => setScheduleNote(e.target.value)}
+                        placeholder="Horarios (ej. Lun-Vie 19:00)"
+                        className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                      />
                       <input
                         type="text"
                         value={cityZone}
@@ -1704,7 +1798,7 @@ export default function App() {
                       rows={3}
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
-                      placeholder="Bio, horarios y disponibilidad..."
+                      placeholder="Bio, estilo y disponibilidad..."
                       className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                     />
                     {saveError && (
