@@ -1,18 +1,17 @@
 export function ClubEmblem({ size = 'md' }) {
   const box =
     size === 'lg'
-      ? 'h-20 w-20 rounded-3xl text-2xl'
+      ? 'h-24 w-24 rounded-3xl'
       : size === 'sm'
-      ? 'h-8 w-8 rounded-xl text-xs'
-      : 'h-10 w-10 rounded-2xl text-sm';
+      ? 'h-8 w-8 rounded-xl'
+      : 'h-10 w-10 rounded-2xl';
 
   return (
-    <span
-      className={`relative inline-flex shrink-0 items-center justify-center border border-[#d6c29a] bg-gradient-to-br from-white via-[#faf6ee] to-[#efe5d1] font-black text-[#161513] shadow-[0_8px_20px_rgba(184,146,74,0.16)] ${box}`}
-    >
-      <span className="tracking-tight">CC</span>
-      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-white bg-[#b8924a]" />
-    </span>
+    <img
+      src="/logo.jpeg"
+      alt="CombatCV"
+      className={`shrink-0 border border-[#d6c29a] bg-white object-cover shadow-[0_8px_20px_rgba(184,146,74,0.18)] ${box}`}
+    />
   );
 }
 
@@ -41,7 +40,7 @@ export function SplashScreen({ onSkip }) {
           <BrandWordmark size="lg" />
         </div>
         <p className="mt-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-[#8d7443]">
-          🥊 CDMX · Red Interclubes
+          🥊 Red Interclubes
         </p>
 
         <div className="mt-6 h-1 w-36 overflow-hidden rounded-full bg-[#e6dcc8]">
