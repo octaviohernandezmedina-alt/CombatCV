@@ -35,6 +35,21 @@ const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
 const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
+const THEME_STORAGE_KEY = 'combatcv_ui_theme_v1';
+
+const FONT_OPTIONS = [
+  { id: 'sans', label: 'Moderna (Sans)', css: 'ui-sans-serif, system-ui, -apple-system, sans-serif' },
+  { id: 'serif', label: 'Editorial (Serif)', css: 'Georgia, Cambria, "Times New Roman", serif' },
+  { id: 'condensed', label: 'Deportiva (Impact)', css: '"Arial Narrow", Impact, sans-serif' },
+];
+
+const DEFAULT_UI_THEME = {
+  bgColor: '#f7f2e7',
+  surfaceColor: '#ffffff',
+  accentColor: '#b8924a',
+  inkColor: '#161513',
+  fontId: 'sans',
+};
 
 const DEFAULT_UI_COPY = {
   heroEyebrow: 'Red interclubes',
@@ -76,6 +91,16 @@ function loadSavedCopy() {
     return { ...DEFAULT_UI_COPY, ...JSON.parse(raw) };
   } catch {
     return DEFAULT_UI_COPY;
+  }
+}
+
+function loadSavedTheme() {
+  try {
+    const raw = localStorage.getItem(THEME_STORAGE_KEY);
+    if (!raw) return DEFAULT_UI_THEME;
+    return { ...DEFAULT_UI_THEME, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_UI_THEME;
   }
 }
 
@@ -476,6 +501,7 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState('Inicio');
   const [uiCopy, setUiCopy] = useState(loadSavedCopy);
+  const [uiTheme, setUiTheme] = useState(loadSavedTheme);
   const [copySavedNotice, setCopySavedNotice] = useState('');
 
   const [sessionUser, setSessionUser] = useState(null);
@@ -562,6 +588,15 @@ export default function App() {
     return [...BASE_TABS, { id: 'Admin', label: 'Admin' }];
   }, [isAdmin]);
 
+  const activeFont =
+    FONT_OPTIONS.find((f) => f.id === uiTheme.fontId)?.css || FONT_OPTIONS[0].css;
+
+  const themeStyle = {
+    backgroundColor: uiTheme.bgColor,
+    color: uiTheme.inkColor,
+    fontFamily: activeFont,
+  };
+
   const myProfile = useMemo(
     () =>
       sessionUser
@@ -629,26 +664,27 @@ export default function App() {
     e.preventDefault();
     setCopySavedNotice('Guardando...');
 
+    try {
+      localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
+      localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(uiTheme));
+    } catch {
+      // ignore
+    }
+
     const { error } = await supabase
       .from('app_settings')
       .upsert(
         {
           key: 'ui_copy',
-          value: uiCopy,
+          value: { ...uiCopy, _theme: uiTheme },
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'key' }
       );
 
     if (error) {
-      setCopySavedNotice(`Error al guardar: ${error.message}`);
+      setCopySavedNotice(`Guardado local; error Supabase: ${error.message}`);
       return;
-    }
-
-    try {
-      localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
-    } catch {
-      // ignore
     }
 
     setCopySavedNotice('Guardado para todos los socios.');
@@ -657,27 +693,29 @@ export default function App() {
 
   async function handleResetUiCopy() {
     setUiCopy(DEFAULT_UI_COPY);
+    setUiTheme(DEFAULT_UI_THEME);
     setCopySavedNotice('Restaurando...');
+
+    try {
+      localStorage.removeItem(COPY_STORAGE_KEY);
+      localStorage.removeItem(THEME_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
 
     const { error } = await supabase
       .from('app_settings')
       .upsert(
         {
           key: 'ui_copy',
-          value: DEFAULT_UI_COPY,
+          value: { ...DEFAULT_UI_COPY, _theme: DEFAULT_UI_THEME },
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'key' }
       );
 
-    try {
-      localStorage.removeItem(COPY_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-
     setCopySavedNotice(
-      error ? `Error al restaurar: ${error.message}` : 'Textos restaurados.'
+      error ? `Restaurado local; error Supabase: ${error.message}` : 'Restaurado.'
     );
     setTimeout(() => setCopySavedNotice(''), 2500);
   }
@@ -707,12 +745,23 @@ export default function App() {
     ]);
 
     if (!settingsRes.error && settingsRes.data?.value) {
-      const mergedCopy = { ...DEFAULT_UI_COPY, ...settingsRes.data.value };
+      const rawVal = settingsRes.data.value;
+      const { _theme, ...copyFields } = rawVal;
+      const mergedCopy = { ...DEFAULT_UI_COPY, ...copyFields };
       setUiCopy(mergedCopy);
       try {
         localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(mergedCopy));
       } catch {
         // ignore
+      }
+      if (_theme && typeof _theme === 'object') {
+        const mergedTheme = { ...DEFAULT_UI_THEME, ..._theme };
+        setUiTheme(mergedTheme);
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(mergedTheme));
+        } catch {
+          // ignore
+        }
       }
     }
 
@@ -739,8 +788,8 @@ export default function App() {
 
   useEffect(() => {
     const forcePaint = () => {
-      document.documentElement.style.backgroundColor = '#f7f2e7';
-      document.body.style.backgroundColor = '#f7f2e7';
+      document.documentElement.style.backgroundColor = uiTheme.bgColor;
+      document.body.style.backgroundColor = uiTheme.bgColor;
       setPaintTick((n) => n + 1);
     };
     const t1 = setTimeout(forcePaint, 150);
@@ -751,7 +800,7 @@ export default function App() {
       clearTimeout(t2);
       window.removeEventListener('pageshow', forcePaint);
     };
-  }, []);
+  }, [uiTheme.bgColor]);
 
   useEffect(() => {
     if (availableTargets.length === 0) {
@@ -1034,7 +1083,7 @@ export default function App() {
         return;
       }
       if (selectedProfile?.id === profileId) closeModal();
-      if (editingId === profile.id) resetProfileForm();
+      if (editingId === profileId) resetProfileForm();
       setAdminNotice('Cuenta rechazada y eliminada.');
       await loadAll();
       return;
@@ -1371,11 +1420,15 @@ export default function App() {
   return (
     <div
       data-paint={paintTick}
-      className="min-h-screen bg-gradient-to-b from-[#ffffff] via-[#faf6ee] to-[#f2eadc] pb-24 text-[#161513] md:pb-10"
+      style={themeStyle}
+      className="min-h-screen pb-24 md:pb-10"
     >
       {showSplash && <SplashScreen onSkip={() => setShowSplash(false)} />}
 
-      <header className="sticky top-0 z-30 border-b border-[#e5dac4] bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header
+        style={{ backgroundColor: uiTheme.surfaceColor }}
+        className="sticky top-0 z-30 border-b border-[#e5dac4] pt-[env(safe-area-inset-top)] backdrop-blur"
+      >
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <button
             type="button"
@@ -1420,7 +1473,7 @@ export default function App() {
 
       <main className="mx-auto max-w-5xl px-4 pt-6">
         {sessionUser && pendingReceivedCount > 0 && activeTab !== 'Encuentros' && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#e5dac4] bg-white px-4 py-2.5 text-xs">
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#e5dac4] bg-white px-4 py-2.5 text-xs text-[#161513]">
             <span className="font-semibold">
               {uiCopy.pendingBannerText} ({pendingReceivedCount})
             </span>
@@ -1438,14 +1491,20 @@ export default function App() {
         )}
 
         {activeTab === 'Inicio' && (
-          <section className="rounded-3xl border border-[#e5dac4] bg-gradient-to-b from-white via-[#faf6ee] to-[#f2eadc] p-6 sm:p-8">
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9c7a38]">
+          <section
+            style={{ backgroundColor: uiTheme.surfaceColor }}
+            className="rounded-3xl border border-[#e5dac4] p-6 sm:p-8"
+          >
+            <p
+              style={{ color: uiTheme.accentColor }}
+              className="text-[11px] font-bold uppercase tracking-[0.18em]"
+            >
               {uiCopy.heroEyebrow}
             </p>
             <h1 className="mt-2 text-2xl font-black tracking-tight sm:text-4xl">
               {uiCopy.heroTitle}
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#5c5447]">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed opacity-80">
               {uiCopy.heroSubtitle}
             </p>
             <div className="mt-5 flex flex-wrap gap-2.5">
@@ -1460,7 +1519,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('Comunidad')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5dac4] bg-white px-4 py-2 text-xs font-bold"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5dac4] bg-white px-4 py-2 text-xs font-bold text-[#161513]"
               >
                 <SubtleIcon kind="Comunidad" className="h-3.5 w-3.5 text-[#9c7a38]" />
                 Comunidad
@@ -1479,7 +1538,7 @@ export default function App() {
 
         {activeTab === 'Tablero' && (
           <div className="space-y-4">
-            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5 text-[#161513]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#9c7a38]">
@@ -1591,7 +1650,7 @@ export default function App() {
               {filteredPosts.map((post) => (
                 <article
                   key={post.id}
-                  className="rounded-2xl border border-[#e5dac4] bg-white p-4"
+                  className="rounded-2xl border border-[#e5dac4] bg-white p-4 text-[#161513]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -1659,7 +1718,7 @@ export default function App() {
 
         {activeTab === 'Comunidad' && (
           <section className="space-y-4">
-            <div className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+            <div className="rounded-2xl border border-[#e5dac4] bg-white p-5 text-[#161513]">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#9c7a38]">
                 Directorio
               </p>
@@ -1700,7 +1759,7 @@ export default function App() {
             </div>
 
             {loadingProfiles && (
-              <p className="text-sm text-[#6f6758]">Cargando socios...</p>
+              <p className="text-sm opacity-75">Cargando socios...</p>
             )}
             {profilesError && (
               <p className="text-sm text-rose-700">{profilesError}</p>
@@ -1723,7 +1782,7 @@ export default function App() {
 
         {activeTab === 'Encuentros' && (
           <div className="space-y-4">
-            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5 text-[#161513]">
               <h2 className="text-lg font-black">Invitar a entrenar juntos</h2>
               {!sessionUser ? (
                 <p className="mt-2 text-sm text-[#6f6758]">
@@ -1801,7 +1860,7 @@ export default function App() {
               )}
             </section>
 
-            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5 text-[#161513]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex gap-1.5">
                   <button
@@ -1895,7 +1954,7 @@ export default function App() {
 
         {activeTab === 'Mi carta' && (
           <div className="space-y-4">
-            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+            <section className="rounded-2xl border border-[#e5dac4] bg-white p-5 text-[#161513]">
               {!sessionUser ? (
                 <div className="space-y-3">
                   <div className="flex gap-2">
@@ -2006,7 +2065,7 @@ export default function App() {
                   />
                 </div>
 
-                <section className="order-2 rounded-2xl border border-[#e5dac4] bg-white p-5 lg:order-1">
+                <section className="order-2 rounded-2xl border border-[#e5dac4] bg-white p-5 text-[#161513] lg:order-1">
                   <h2 className="text-base font-black">
                     {editingId ? 'Editar carta' : 'Completar mi carta'}
                   </h2>
@@ -2159,7 +2218,7 @@ export default function App() {
         )}
 
         {activeTab === 'Admin' && isAdmin && (
-          <section className="space-y-5">
+          <section className="space-y-5 text-[#161513]">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9c7a38]">
@@ -2212,10 +2271,10 @@ export default function App() {
 
             <form
               onSubmit={handleSaveUiCopy}
-              className="space-y-2.5 rounded-2xl border border-[#e5dac4] bg-white p-5"
+              className="space-y-3 rounded-2xl border border-[#e5dac4] bg-white p-5"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-black">Textos de portada</h2>
+                <h2 className="text-sm font-black">Textos, colores y tipografía</h2>
                 {copySavedNotice && (
                   <span className="text-xs font-semibold text-[#8d7443]">
                     {copySavedNotice}
@@ -2263,12 +2322,71 @@ export default function App() {
                 placeholder="Descripción"
                 className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs"
               />
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <label className="text-xs font-semibold">
+                  Fondo
+                  <input
+                    type="color"
+                    value={uiTheme.bgColor}
+                    onChange={(e) =>
+                      setUiTheme((prev) => ({ ...prev, bgColor: e.target.value }))
+                    }
+                    className="mt-1 block h-9 w-full cursor-pointer rounded-lg border border-[#e5dac4]"
+                  />
+                </label>
+                <label className="text-xs font-semibold">
+                  Tarjetas / Barra
+                  <input
+                    type="color"
+                    value={uiTheme.surfaceColor}
+                    onChange={(e) =>
+                      setUiTheme((prev) => ({ ...prev, surfaceColor: e.target.value }))
+                    }
+                    className="mt-1 block h-9 w-full cursor-pointer rounded-lg border border-[#e5dac4]"
+                  />
+                </label>
+                <label className="text-xs font-semibold">
+                  Dorado / Acento
+                  <input
+                    type="color"
+                    value={uiTheme.accentColor}
+                    onChange={(e) =>
+                      setUiTheme((prev) => ({ ...prev, accentColor: e.target.value }))
+                    }
+                    className="mt-1 block h-9 w-full cursor-pointer rounded-lg border border-[#e5dac4]"
+                  />
+                </label>
+                <label className="text-xs font-semibold">
+                  Texto principal
+                  <input
+                    type="color"
+                    value={uiTheme.inkColor}
+                    onChange={(e) =>
+                      setUiTheme((prev) => ({ ...prev, inkColor: e.target.value }))
+                    }
+                    className="mt-1 block h-9 w-full cursor-pointer rounded-lg border border-[#e5dac4]"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <select
+                  value={uiTheme.fontId}
+                  onChange={(e) =>
+                    setUiTheme((prev) => ({ ...prev, fontId: e.target.value }))
+                  }
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs font-semibold"
+                >
+                  {FONT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="submit"
                   className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                 >
-                  Guardar textos
+                  Guardar todo
                 </button>
                 <button
                   type="button"
@@ -2414,7 +2532,10 @@ export default function App() {
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e5dac4] bg-white/95 px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+      <nav
+        style={{ backgroundColor: uiTheme.surfaceColor }}
+        className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e5dac4] px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden"
+      >
         {tabs.map((tab) => {
           const badge = getTabBadge(tab.id);
           return (
