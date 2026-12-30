@@ -886,6 +886,13 @@ export default function App() {
               </form>
             </section>
 
+            {filteredPosts.length === 0 && (
+              <div style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-2xl border border-[#e0d4bc] p-5 text-center">
+                <p className="text-sm font-bold">No hay convocatorias con este filtro.</p>
+                <button type="button" onClick={() => setPostFilterType('Todas')} className="mt-2.5 rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold text-[#f7f2e7]">Ver todas</button>
+              </div>
+            )}
+
             {filteredPosts.map((post) => {
               const myReaction = sessionUser ? reactions.find((r) => r.post_id === post.id && r.user_id === sessionUser.id)?.reaction_type || '' : '';
               const canManagePost = Boolean(sessionUser && (isAdmin || (myProfile && post.profile_id === myProfile.id)));
@@ -954,6 +961,17 @@ export default function App() {
             </div>
             {activeTab === 'Mapa' ? (
               <CdmxLeafletMap isActive={activeTab === 'Mapa'} profiles={filteredProfiles} selectedBorough={selectedBorough} onSelectProfile={setSelectedProfile} />
+            ) : filteredProfiles.length === 0 ? (
+              <div style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-2xl border border-[#e0d4bc] p-5 text-center">
+                <p className="text-sm font-bold">No hay cartas con estos filtros.</p>
+                <button
+                  type="button"
+                  onClick={() => { setSearchQuery(''); setSelectedBorough('Todas'); setSelectedDiscipline('Todas'); setSelectedRole('Todos'); }}
+                  className="mt-2.5 rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold text-[#f7f2e7]"
+                >
+                  Limpiar filtros
+                </button>
+              </div>
             ) : (
               <div className="space-y-2.5">
                 {filteredProfiles.map((p) => (
@@ -1047,6 +1065,11 @@ export default function App() {
               </form>
             ) : myProfile && !editingId ? (
               <div className="space-y-3">
+                {myProfile.approval_status === 'pending' && (
+                  <div className="rounded-xl border border-[#d6c29a] bg-white px-3.5 py-2.5 text-xs font-bold text-[#8d7443]">
+                    {uiCopy.pendingBannerText}
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-xs font-bold opacity-75">{sessionUser.email}</p>
                   <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-full border border-[#161513]/20 bg-white px-3 py-1 text-xs font-bold text-[#161513]">Salir</button>
@@ -1160,9 +1183,31 @@ export default function App() {
                 }}
                 className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]"
               >
-                <input type="text" value={uiCopy.heroTitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroTitle: e.target.value }))} className="w-full rounded-xl border px-3 py-2 text-sm" />
-                <textarea rows={2} value={uiCopy.heroSubtitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroSubtitle: e.target.value }))} className="w-full rounded-xl border px-3 py-2 text-sm" />
-                <button type="submit" className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]">Guardar para todos</button>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input type="text" value={uiCopy.brandName} onChange={(e) => setUiCopy((p) => ({ ...p, brandName: e.target.value }))} placeholder="Nombre de la app" className="rounded-xl border px-3 py-2 text-sm" />
+                  <input type="text" value={uiCopy.brandSubtitle} onChange={(e) => setUiCopy((p) => ({ ...p, brandSubtitle: e.target.value }))} placeholder="Subtítulo superior" className="rounded-xl border px-3 py-2 text-sm" />
+                </div>
+                <input type="text" value={uiCopy.heroEyebrow} onChange={(e) => setUiCopy((p) => ({ ...p, heroEyebrow: e.target.value }))} placeholder="Etiqueta Inicio" className="w-full rounded-xl border px-3 py-2 text-sm" />
+                <input type="text" value={uiCopy.heroTitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroTitle: e.target.value }))} placeholder="Título Inicio" className="w-full rounded-xl border px-3 py-2 text-sm" />
+                <textarea rows={2} value={uiCopy.heroSubtitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroSubtitle: e.target.value }))} placeholder="Subtítulo Inicio" className="w-full rounded-xl border px-3 py-2 text-sm" />
+                <input type="text" value={uiCopy.pendingBannerText} onChange={(e) => setUiCopy((p) => ({ ...p, pendingBannerText: e.target.value }))} placeholder="Aviso pendiente" className="w-full rounded-xl border px-3 py-2 text-sm" />
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {[
+                    ['tabInicio', 'Pestaña Inicio'],
+                    ['tabTablero', 'Pestaña Tablero'],
+                    ['tabComunidad', 'Pestaña Comunidad'],
+                    ['tabEncuentros', 'Pestaña Encuentros'],
+                    ['tabMapa', 'Pestaña Mapa'],
+                    ['tabCarta', 'Pestaña Mi carta'],
+                    ['tabAdmin', 'Pestaña Admin'],
+                  ].map(([k, ph]) => (
+                    <input key={k} type="text" value={uiCopy[k]} onChange={(e) => setUiCopy((p) => ({ ...p, [k]: e.target.value }))} placeholder={ph} className="rounded-xl border px-2.5 py-1.5 text-xs" />
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <button type="submit" className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]">Guardar para todos</button>
+                  <button type="button" onClick={() => setUiCopy(DEFAULT_UI_COPY)} className="rounded-lg border bg-[#faf6ee] px-3 py-2 text-xs font-bold">Restaurar</button>
+                </div>
                 {copySavedNotice && <p className="text-xs font-bold text-[#8d7443]">{copySavedNotice}</p>}
               </form>
             )}
