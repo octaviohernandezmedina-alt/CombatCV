@@ -385,7 +385,6 @@ export default function App() {
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [copiedId, setCopiedId] = useState('');
 
-  // Filtros sincronizados entre Mapa y Comunidad
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBorough, setSelectedBorough] = useState('Todas');
   const [selectedDiscipline, setSelectedDiscipline] = useState('Todas');
@@ -437,14 +436,34 @@ export default function App() {
     return isAdmin ? [...base, { id: 'Admin', label: uiCopy.tabAdmin || 'Admin', icon: '⚙' }] : base;
   }, [isAdmin, uiCopy]);
 
-  const myProfile = useMemo(() => (sessionUser ? profiles.find((p) => p.user_id === sessionUser.id) || null : null), [profiles, sessionUser]);
-  const availableTargets = useMemo(() => profiles.filter((p) => p.approval_status === 'approved' && p.id !== myProfile?.id), [profiles, myProfile]);
+  const myProfile = useMemo(() => {
+    if (!sessionUser) return null;
+    const byUid = profiles.find((p) => p.user_id === sessionUser.id);
+    if (byUid) return byUid;
+    const email = (sessionUser.email || '').trim().toLowerCase();
+    if (!email) return null;
+    return profiles.find((p) => (p.email || '').trim().toLowerCase() === email) || null;
+  }, [profiles, sessionUser]);
+
+  const availableTargets = useMemo(
+    () => profiles.filter((p) => p.approval_status === 'approved' && p.id !== myProfile?.id),
+    [profiles, myProfile]
+  );
 
   const activeFont = FONT_OPTIONS.find((f) => f.id === uiTheme.fontId)?.css || FONT_OPTIONS[0].css;
   const themeStyle = { fontFamily: activeFont, backgroundColor: uiTheme.bgColor, color: uiTheme.inkColor };
 
   const visibleProfiles = useMemo(
-    () => (isAdmin ? profiles : profiles.filter((p) => p.approval_status === 'approved' || (sessionUser && p.user_id === sessionUser.id))),
+    () =>
+      isAdmin
+        ? profiles
+        : profiles.filter(
+            (p) =>
+              p.approval_status === 'approved' ||
+              (sessionUser &&
+                (p.user_id === sessionUser.id ||
+                  (p.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase()))
+          ),
     [profiles, isAdmin, sessionUser]
   );
 
@@ -472,7 +491,10 @@ export default function App() {
     return map;
   }, [posts]);
 
-  const receivedRequests = useMemo(() => (!sessionUser ? [] : isAdmin && !myProfile ? requests : requests.filter((r) => myProfile && r.target_profile_id === myProfile.id)), [requests, sessionUser, myProfile, isAdmin]);
+  const receivedRequests = useMemo(
+    () => (!sessionUser ? [] : isAdmin && !myProfile ? requests : requests.filter((r) => myProfile && r.target_profile_id === myProfile.id)),
+    [requests, sessionUser, myProfile, isAdmin]
+  );
   const sentRequests = useMemo(() => (!sessionUser ? [] : requests.filter((r) => r.requester_user_id === sessionUser.id)), [requests, sessionUser]);
 
   async function loadAll() {
@@ -582,7 +604,9 @@ export default function App() {
     };
     const { error } = editingId
       ? await supabase.from('profiles').update(payload).eq('id', editingId)
-      : await supabase.from('profiles').insert([{ ...payload, user_id: sessionUser.id, email: sessionUser.email?.toLowerCase() || '', approval_status: isAdmin ? 'approved' : 'pending' }]);
+      : await supabase.from('profiles').insert([
+          { ...payload, user_id: sessionUser.id, email: sessionUser.email?.toLowerCase() || '', approval_status: isAdmin ? 'approved' : 'pending' },
+        ]);
     setSaving(false);
     if (error) return setSaveError(error.message);
     setEditingId('');
@@ -597,19 +621,21 @@ export default function App() {
     setRequestFeedback('');
     const target = availableTargets.find((p) => p.id === targetProfileId);
     if (!sessionUser || !target) return setRequestError('Selecciona otro socio.');
-    const { error } = await supabase.from('sparring_requests').insert([{
-      requester_user_id: sessionUser.id,
-      requester_name: myProfile?.full_name || sessionUser.email,
-      target_profile_id: target.id,
-      target_name: target.full_name,
-      discipline: requestDiscipline,
-      agreed_date: requestDate,
-      agreed_time: requestTime,
-      agreed_place: zoneNote,
-      zone_note: zoneNote,
-      message: requestMessage,
-      status: 'Pendiente',
-    }]);
+    const { error } = await supabase.from('sparring_requests').insert([
+      {
+        requester_user_id: sessionUser.id,
+        requester_name: myProfile?.full_name || sessionUser.email,
+        target_profile_id: target.id,
+        target_name: target.full_name,
+        discipline: requestDiscipline,
+        agreed_date: requestDate,
+        agreed_time: requestTime,
+        agreed_place: zoneNote,
+        zone_note: zoneNote,
+        message: requestMessage,
+        status: 'Pendiente',
+      },
+    ]);
     if (error) return setRequestError(error.message);
     setRequestMessage('');
     setRequestFeedback('Invitación enviada.');
@@ -684,7 +710,7 @@ export default function App() {
             ) : (
               <div className="space-y-2.5">
                 {filteredProfiles.map((p) => (
-                  <CommunityRowCard key={p.id} profile={p} requestsCount={requestsCountByProfile[p.id] || 0} postsCount={postsCountByProfile[p.id] || 0} isMine={Boolean(sessionUser && p.user_id === sessionUser.id)} onOpen={setSelectedProfile} />
+                  <CommunityRowCard key={p.id} profile={p} requestsCount={requestsCountByProfile[p.id] || 0} postsCount={postsCountByProfile[p.id] || 0} isMine={Boolean(sessionUser && (p.user_id === sessionUser.id || (p.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase()))} onOpen={setSelectedProfile} />
                 ))}
               </div>
             )}
@@ -744,16 +770,19 @@ export default function App() {
         {activeTab === 'Mi carta' && (
           <section style={{ backgroundColor: uiTheme.surfaceColor }} className="space-y-4 rounded-2xl border border-[#e0d4bc] p-4">
             {!sessionUser ? (
-              <form onSubmit={async (e) => {
-                e.preventDefault();
-                setAuthError('');
-                setAuthBusy(true);
-                const fn = authMode === 'register' ? supabase.auth.signUp : supabase.auth.signInWithPassword;
-                const { error } = await fn.call(supabase.auth, { email: authEmail.trim(), password: authPassword });
-                setAuthBusy(false);
-                if (error) setAuthError(error.message);
-                else await loadAll();
-              }} className="space-y-2.5">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setAuthError('');
+                  setAuthBusy(true);
+                  const fn = authMode === 'register' ? supabase.auth.signUp : supabase.auth.signInWithPassword;
+                  const { error } = await fn.call(supabase.auth, { email: authEmail.trim(), password: authPassword });
+                  setAuthBusy(false);
+                  if (error) setAuthError(error.message);
+                  else await loadAll();
+                }}
+                className="space-y-2.5"
+              >
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setAuthMode('login')} className={`flex-1 rounded-full py-2 text-xs font-bold uppercase ${authMode === 'login' ? 'bg-[#161513] text-[#f7f2e7]' : 'bg-white'}`}>Entrar</button>
                   <button type="button" onClick={() => setAuthMode('register')} className={`flex-1 rounded-full py-2 text-xs font-bold uppercase ${authMode === 'register' ? 'bg-[#161513] text-[#f7f2e7]' : 'bg-white'}`}>Registrarse</button>
@@ -763,11 +792,43 @@ export default function App() {
                 {authError && <p className="text-xs text-rose-700">{authError}</p>}
                 <button type="submit" disabled={authBusy} className="w-full rounded-full bg-[#161513] py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]">{authMode === 'register' ? 'Crear cuenta' : 'Entrar'}</button>
               </form>
+            ) : myProfile && !editingId ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-xs font-bold opacity-75">{sessionUser.email}</p>
+                  <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-full border border-[#161513]/20 bg-white px-3 py-1 text-xs font-bold text-[#161513]">Salir</button>
+                </div>
+                <CombatPosterCard
+                  profile={myProfile}
+                  requestsCount={requestsCountByProfile[myProfile.id] || 0}
+                  postsCount={postsCountByProfile[myProfile.id] || 0}
+                  canManage
+                  isMine
+                  onSparrow={() => setActiveTab('Encuentros')}
+                  onShare={async (p) => {
+                    await navigator.clipboard?.writeText(getCardShareUrl(p.id));
+                    setCopiedId(p.id);
+                    setTimeout(() => setCopiedId(''), 2000);
+                  }}
+                  onEdit={handleStartEdit}
+                  onDelete={async (p) => {
+                    if (!window.confirm('¿Borrar?')) return;
+                    await supabase.from('profiles').delete().eq('id', p.id);
+                    await loadAll();
+                  }}
+                  copiedId={copiedId}
+                />
+              </div>
             ) : (
               <form onSubmit={handleSaveProfile} className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-black uppercase">{editingId ? 'Editar carta' : 'Mi carta'}</h2>
-                  <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-full border border-[#161513]/20 bg-white px-3 py-1 text-xs font-bold text-[#161513]">Salir</button>
+                  <div className="flex gap-2">
+                    {editingId && (
+                      <button type="button" onClick={() => setEditingId('')} className="rounded-full border border-[#161513]/20 bg-white px-3 py-1 text-xs font-bold text-[#161513]">Cancelar</button>
+                    )}
+                    <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-full border border-[#161513]/20 bg-white px-3 py-1 text-xs font-bold text-[#161513]">Salir</button>
+                  </div>
                 </div>
                 <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre completo" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -812,13 +873,16 @@ export default function App() {
             </div>
             {adminNotice && <p className="text-xs font-bold text-[#8d7443]">{adminNotice}</p>}
             {adminSection === 'diseno' && (
-              <form onSubmit={async (e) => {
-                e.preventDefault();
-                localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(uiTheme));
-                await supabase.from('app_settings').upsert({ key: 'ui_theme', value: uiTheme, updated_at: new Date().toISOString() }, { onConflict: 'key' });
-                setThemeSavedNotice('Guardado.');
-                setTimeout(() => setThemeSavedNotice(''), 2500);
-              }} className="space-y-3 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(uiTheme));
+                  await supabase.from('app_settings').upsert({ key: 'ui_theme', value: uiTheme, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+                  setThemeSavedNotice('Guardado.');
+                  setTimeout(() => setThemeSavedNotice(''), 2500);
+                }}
+                className="space-y-3 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]"
+              >
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <label className="text-xs font-bold">Fondo<input type="color" value={uiTheme.bgColor} onChange={(e) => setUiTheme((p) => ({ ...p, bgColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border" /></label>
                   <label className="text-xs font-bold">Tarjetas<input type="color" value={uiTheme.surfaceColor} onChange={(e) => setUiTheme((p) => ({ ...p, surfaceColor: e.target.value }))} className="mt-1 h-9 w-full rounded-lg border" /></label>
@@ -835,13 +899,16 @@ export default function App() {
               </form>
             )}
             {adminSection === 'textos' && (
-              <form onSubmit={async (e) => {
-                e.preventDefault();
-                localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
-                await supabase.from('app_settings').upsert({ key: 'ui_copy', value: uiCopy, updated_at: new Date().toISOString() }, { onConflict: 'key' });
-                setCopySavedNotice('Guardado.');
-                setTimeout(() => setCopySavedNotice(''), 2500);
-              }} className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
+                  await supabase.from('app_settings').upsert({ key: 'ui_copy', value: uiCopy, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+                  setCopySavedNotice('Guardado.');
+                  setTimeout(() => setCopySavedNotice(''), 2500);
+                }}
+                className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-4 text-[#161513]"
+              >
                 <input type="text" value={uiCopy.heroTitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroTitle: e.target.value }))} className="w-full rounded-xl border px-3 py-2 text-sm" />
                 <textarea rows={2} value={uiCopy.heroSubtitle} onChange={(e) => setUiCopy((p) => ({ ...p, heroSubtitle: e.target.value }))} className="w-full rounded-xl border px-3 py-2 text-sm" />
                 <button type="submit" className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]">Guardar para todos</button>
@@ -874,12 +941,16 @@ export default function App() {
                           <button type="button" onClick={() => handleStartEdit(p)} className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f7f2e7]">Editar</button>
                           <button type="button" onClick={async () => { if (!window.confirm('¿Borrar?')) return; await supabase.from('profiles').delete().eq('id', p.id); await loadAll(); }} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700">Eliminar</button>
                           {cleanEmail !== ADMIN_EMAIL.toLowerCase() && (
-                            <button type="button" onClick={async () => {
-                              if (isProfileAdmin) await supabase.from('admin_users').delete().eq('email', cleanEmail);
-                              else await supabase.from('admin_users').upsert({ email: cleanEmail }, { onConflict: 'email' });
-                              setAdminNotice(isProfileAdmin ? 'Admin quitado.' : 'Admin asignado.');
-                              await loadAll();
-                            }} className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-bold">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (isProfileAdmin) await supabase.from('admin_users').delete().eq('email', cleanEmail);
+                                else await supabase.from('admin_users').upsert({ email: cleanEmail }, { onConflict: 'email' });
+                                setAdminNotice(isProfileAdmin ? 'Admin quitado.' : 'Admin asignado.');
+                                await loadAll();
+                              }}
+                              className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-bold"
+                            >
                               {isProfileAdmin ? 'Quitar admin' : 'Hacer admin'}
                             </button>
                           )}
@@ -905,7 +976,7 @@ export default function App() {
               requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
               postsCount={postsCountByProfile[selectedProfile.id] || 0}
               canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
-              isMine={Boolean(sessionUser && selectedProfile.user_id === sessionUser.id)}
+              isMine={Boolean(sessionUser && (selectedProfile.user_id === sessionUser.id || (selectedProfile.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase()))}
               onSparrow={(p) => { setSelectedProfile(null); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
               onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
               onEdit={handleStartEdit}
