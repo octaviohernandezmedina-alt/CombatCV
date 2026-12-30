@@ -1214,4 +1214,181 @@ export default function App() {
             )}
             {adminSection === 'tablero' && (
               <div className="space-y-2.5">
-                {posts
+                {posts.map((post) => (
+                  <div key={post.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
+                    <p className="text-sm font-bold">{post.club_name || post.author_name} · {post.activity_type}</p>
+                    <p className="text-xs opacity-80">{post.content}</p>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" onClick={() => { setEditingPostId(post.id); setEditingPostClub(post.club_name || post.author_name || ''); setEditingPostDate(post.event_date || ''); setEditingPostContent(post.content || ''); setActiveTab('Tablero'); }} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f7f2e7]">Editar</button>
+                      <button type="button" onClick={() => handleDeletePost(post.id)} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Borrar</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {adminSection === 'encuentros' && (
+              <div className="space-y-2.5">
+                {requests.map((req) => (
+                  <div key={req.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
+                    {editingReqId === req.id ? (
+                      <div className="space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <select value={editingReqStatus} onChange={(e) => setEditingReqStatus(e.target.value)} className="rounded-lg border px-2 py-1.5 text-xs">
+                            {REQUEST_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                          </select>
+                          <input type="date" value={editingReqDate} onChange={(e) => setEditingReqDate(e.target.value)} className="rounded-lg border px-2 py-1.5 text-xs" />
+                          <input type="time" value={editingReqTime} onChange={(e) => setEditingReqTime(e.target.value)} className="rounded-lg border px-2 py-1.5 text-xs" />
+                        </div>
+                        <input type="text" value={editingReqPlace} onChange={(e) => setEditingReqPlace(e.target.value)} placeholder="Lugar" className="w-full rounded-lg border px-3 py-1.5 text-xs" />
+                        <input type="text" value={editingReqMessage} onChange={(e) => setEditingReqMessage(e.target.value)} placeholder="Mensaje" className="w-full rounded-lg border px-3 py-1.5 text-xs" />
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => handleSaveEditRequest(req.id)} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f3d18a]">Guardar</button>
+                          <button type="button" onClick={() => setEditingReqId('')} className="rounded-full border px-3 py-1 text-xs">Cancelar</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-sm font-bold">{req.requester_name} → {req.target_name} · {req.status || 'Pendiente'}</p>
+                        <p className="text-xs opacity-80">{req.discipline} · {req.agreed_date || '—'} · {req.agreed_time || '—'} · {req.agreed_place || req.zone_note || 'CDMX'}</p>
+                        <div className="mt-2 flex gap-2">
+                          <button type="button" onClick={() => { setEditingReqId(req.id); setEditingReqStatus(req.status || 'Pendiente'); setEditingReqDate(req.agreed_date || ''); setEditingReqTime(req.agreed_time || '12:00'); setEditingReqPlace(req.agreed_place || req.zone_note || ''); setEditingReqMessage(req.message || ''); }} className="rounded-full bg-[#161513] px-3 py-1 text-xs font-bold text-[#f7f2e7]">Editar</button>
+                          <button type="button" onClick={() => handleDeleteRequest(req.id)} className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">Borrar</button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        <footer className="mt-8 border-t border-[#e0d4bc]/80 pt-4 text-center text-[11px] opacity-75">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <button type="button" onClick={() => setLegalModal('privacy')} className="underline underline-offset-2">
+              Aviso de privacidad
+            </button>
+            <button type="button" onClick={() => setLegalModal('cookies')} className="underline underline-offset-2">
+              Aviso de cookies
+            </button>
+            <button type="button" onClick={() => setLegalModal('prefs')} className="underline underline-offset-2">
+              Preferencias de cookies
+            </button>
+          </div>
+        </footer>
+
+        {legalModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 backdrop-blur-sm sm:items-center"
+            onClick={() => setLegalModal('')}
+          >
+            <div
+              style={{ backgroundColor: uiTheme.surfaceColor, color: uiTheme.inkColor }}
+              className="w-full max-w-md rounded-3xl border border-[#d6c29a] p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-black uppercase">
+                  {legalModal === 'privacy' && 'Aviso de privacidad'}
+                  {legalModal === 'cookies' && 'Aviso de cookies'}
+                  {legalModal === 'prefs' && 'Preferencias de cookies'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setLegalModal('')}
+                  className="rounded-full bg-[#161513] px-3 py-1 text-[11px] font-bold text-[#f7f2e7]"
+                >
+                  Cerrar
+                </button>
+              </div>
+
+              {legalModal === 'privacy' && (
+                <p className="mt-3 text-xs leading-relaxed opacity-85">
+                  {uiCopy.brandName} trata los datos de perfil, convocatorias y encuentros únicamente para la operación de la comunidad y moderación.
+                </p>
+              )}
+
+              {legalModal === 'cookies' && (
+                <p className="mt-3 text-xs leading-relaxed opacity-85">
+                  Se usan cookies y almacenamiento local esenciales para mantener la sesión, el tema visual y tus preferencias.
+                </p>
+              )}
+
+              {legalModal === 'prefs' && (
+                <div className="mt-3 space-y-2.5 text-xs">
+                  <label className="flex items-center justify-between rounded-xl border border-[#e0d4bc] bg-white px-3 py-2 text-[#161513]">
+                    <span className="font-bold">Esenciales (sesión y seguridad)</span>
+                    <input type="checkbox" checked disabled />
+                  </label>
+                  <label className="flex items-center justify-between rounded-xl border border-[#e0d4bc] bg-white px-3 py-2 text-[#161513]">
+                    <span className="font-bold">Preferencias (tema y filtros)</span>
+                    <input
+                      type="checkbox"
+                      checked={cookiePrefs.preferences}
+                      onChange={(e) => setCookiePrefs((p) => ({ ...p, preferences: e.target.checked }))}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between rounded-xl border border-[#e0d4bc] bg-white px-3 py-2 text-[#161513]">
+                    <span className="font-bold">Métricas de uso</span>
+                    <input
+                      type="checkbox"
+                      checked={cookiePrefs.analytics}
+                      onChange={(e) => setCookiePrefs((p) => ({ ...p, analytics: e.target.checked }))}
+                    />
+                  </label>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => saveCookiePrefs({ preferences: false, analytics: false })}
+                      className="flex-1 rounded-full border border-[#161513]/25 bg-white py-2 font-bold text-[#161513]"
+                    >
+                      Solo esenciales
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => saveCookiePrefs(cookiePrefs)}
+                      className="flex-1 rounded-full bg-[#161513] py-2 font-extrabold text-[#f7f2e7]"
+                    >
+                      Guardar
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {selectedProfile && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center" onClick={() => setSelectedProfile(null)}>
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex justify-end">
+              <button type="button" onClick={() => setSelectedProfile(null)} className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold uppercase text-[#f7f2e7]">Cerrar</button>
+            </div>
+            <CombatPosterCard
+              profile={selectedProfile}
+              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
+              postsCount={postsCountByProfile[selectedProfile.id] || 0}
+              canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
+              isMine={Boolean(sessionUser && (selectedProfile.user_id === sessionUser.id || (selectedProfile.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase()))}
+              onSparrow={(p) => { setSelectedProfile(null); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
+              onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
+              onEdit={handleStartEdit}
+              onDelete={async (p) => { if (!window.confirm('¿Borrar?')) return; await supabase.from('profiles').delete().eq('id', p.id); setSelectedProfile(null); await loadAll(); }}
+              copiedId={copiedId}
+            />
+          </div>
+        </div>
+      )}
+
+      <nav style={{ backgroundColor: uiTheme.surfaceColor }} className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-[#e0d4bc] px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+        {tabs.map((tab) => (
+          <button key={tab.id} type="button" onClick={() => { setSelectedProfile(null); setActiveTab(tab.id); }} className={`flex flex-1 flex-col items-center rounded-xl py-1.5 text-[10px] font-extrabold ${activeTab === tab.id ? 'bg-[#161513] text-[#f7f2e7]' : 'opacity-75'}`}>
+            <span>{tab.icon}</span>
+            <span className="mt-0.5 truncate">{tab.label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
