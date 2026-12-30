@@ -424,6 +424,7 @@ export default function App() {
   const [sendingRequest, setSendingRequest] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState('');
   const [requestError, setRequestError] = useState('');
+  const [paintTick, setPaintTick] = useState(0);
 
   const isAdmin =
     Boolean(sessionUser?.email) &&
@@ -489,6 +490,22 @@ export default function App() {
     if (!reqRes.error) setRequests(reqRes.data || []);
     setLoadingProfiles(false);
   }
+
+  useEffect(() => {
+    const forcePaint = () => {
+      document.documentElement.style.backgroundColor = '#f4efe4';
+      document.body.style.backgroundColor = '#f4efe4';
+      setPaintTick((n) => n + 1);
+    };
+    const t1 = setTimeout(forcePaint, 150);
+    const t2 = setTimeout(forcePaint, 700);
+    window.addEventListener('pageshow', forcePaint);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener('pageshow', forcePaint);
+    };
+  }, []);
 
   useEffect(() => {
     if (availableTargets.length === 0) {
@@ -771,7 +788,7 @@ export default function App() {
         return;
       }
       if (selectedProfile?.id === profileId) closeModal();
-      if (editingId === profileId) resetProfileForm();
+      if (editingId === profile.id) resetProfileForm();
       setAdminNotice('Cuenta rechazada y eliminada automáticamente.');
       await loadAll();
       return;
@@ -1108,7 +1125,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4efe4] pb-28 text-[#161513] md:pb-12">
+    <div data-paint={paintTick} className="min-h-screen bg-[#f4efe4] pb-28 text-[#161513] md:pb-12">
       <header className="sticky top-0 z-30 border-b border-[#e0d4bc] bg-[#fbf8f1]/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-2.5">
           <button
