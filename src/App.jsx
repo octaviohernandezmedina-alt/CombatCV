@@ -655,6 +655,30 @@ export default function App() {
       return;
     }
     const target = profiles.find((p) => p.id === profileId);
+
+    if (nextStatus === 'rejected') {
+      const ok = window.confirm(
+        `¿Rechazar y eliminar automáticamente la cuenta de ${target?.full_name || 'este socio'}?`
+      );
+      if (!ok) return;
+
+      setBusyActionId(profileId);
+      const { error } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', profileId);
+      setBusyActionId('');
+      if (error) {
+        setAdminNotice(`Error al rechazar/eliminar: ${error.message}`);
+        return;
+      }
+      if (selectedProfile?.id === profileId) closeModal();
+      if (editingId === profileId) resetProfileForm();
+      setAdminNotice('Cuenta rechazada y eliminada automáticamente.');
+      await loadAll();
+      return;
+    }
+
     const updates = { approval_status: nextStatus };
     if (nextStatus === 'approved' && target?.bio === PENDING_BIO_DEFAULT) {
       updates.bio = 'Disponible para entrenar y hacer sparring en CDMX.';
@@ -670,11 +694,7 @@ export default function App() {
       setAdminNotice(`Error al actualizar cuenta: ${error.message}`);
       return;
     }
-    setAdminNotice(
-      nextStatus === 'approved'
-        ? 'Cuenta aprobada y visible en Comunidad.'
-        : `Cuenta marcada como ${nextStatus}.`
-    );
+    setAdminNotice('Cuenta aprobada y visible en Comunidad.');
     await loadAll();
   }
 
@@ -964,16 +984,9 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
-            {isAdmin && (
-              <span className="rounded-full bg-[#161513] px-2.5 py-1 text-[10px] font-black uppercase text-[#f3d18a]">
-                Admin
-              </span>
-            )}
-            <span className="rounded-full border border-[#d6c7aa] bg-[#f7f2e7] px-3 py-1 text-[11px] font-bold text-[#161513]">
-              {visibleCommunityProfiles.length}
-            </span>
-          </div>
+          <span className="rounded-full border border-[#d6c7aa] bg-[#f7f2e7] px-3 py-1 text-[11px] font-bold text-[#161513]">
+            {visibleCommunityProfiles.length}
+          </span>
         </div>
       </header>
 
@@ -1557,58 +1570,65 @@ export default function App() {
               <p className="text-xs font-bold text-[#8d7443]">{adminNotice}</p>
             )}
             <div className="space-y-3">
-              {adminFilteredProfiles.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e0d4bc] bg-white p-4"
-                >
-                  <div>
-                    <p className="font-bold">
-                      {p.full_name}{' '}
-                      <span className="ml-2 rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] uppercase text-[#f3d18a]">
-                        {p.approval_status || 'pending'}
-                      </span>
-                    </p>
-                    <p className="text-xs text-[#6f6758]">
-                      {p.role} · {p.primary_discipline} · {p.city_zone}
-                    </p>
+              {adminFilteredProfiles.map((p) => {
+                const isApproved = p.approval_status === 'approved';
+                return (
+                  <div
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e0d4bc] bg-white p-4"
+                  >
+                    <div>
+                      <p className="font-bold">
+                        {p.full_name}{' '}
+                        <span className="ml-2 rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] uppercase text-[#f3d18a]">
+                          {p.approval_status || 'pending'}
+                        </span>
+                      </p>
+                      <p className="text-xs text-[#6f6758]">
+                        {p.role} · {p.primary_discipline} · {p.city_zone}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {!isApproved && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyActionId === p.id}
+                            onClick={() => handleSetApproval(p.id, 'approved')}
+                            className="rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
+                          >
+                            Aprobar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyActionId === p.id}
+                            onClick={() => handleSetApproval(p.id, 'rejected')}
+                            className="rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3 py-1.5 text-xs font-semibold"
+                          >
+                            Rechazar
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyActionId === p.id}
+                        onClick={() => handleStartEdit(p)}
+                        className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f7f2e7]"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyActionId === p.id}
+                        onClick={() => handleDeleteProfile(p)}
+                        className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleSetApproval(p.id, 'approved')}
-                      className="rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
-                    >
-                      Aprobar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleSetApproval(p.id, 'rejected')}
-                      className="rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3 py-1.5 text-xs font-semibold"
-                    >
-                      Rechazar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleStartEdit(p)}
-                      className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f7f2e7]"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleDeleteProfile(p)}
-                      className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"
-                    >
-                      Eliminar
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
