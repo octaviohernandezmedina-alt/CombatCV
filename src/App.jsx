@@ -405,7 +405,6 @@ export default function App() {
   const [copySavedNotice, setCopySavedNotice] = useState('');
 
   const [adminEmails, setAdminEmails] = useState([ADMIN_EMAIL.toLowerCase()]);
-  const [newAdminEmail, setNewAdminEmail] = useState('');
 
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
@@ -569,7 +568,7 @@ export default function App() {
       return;
     }
     if (!clean || !clean.includes('@')) {
-      setAdminNotice('Escribe un correo válido para asignar como admin.');
+      setAdminNotice('Este perfil no tiene correo guardado.');
       return;
     }
     setBusyActionId(`grant-${clean}`);
@@ -581,7 +580,6 @@ export default function App() {
       setAdminNotice(`Error al asignar admin: ${error.message}`);
       return;
     }
-    setNewAdminEmail('');
     setAdminNotice(`${clean} ahora es administrador.`);
     await loadAll();
   }
@@ -664,7 +662,7 @@ export default function App() {
       await Promise.all([
         supabase
           .from('profiles')
-          .select('id, user_id, full_name, nickname, fight_record, role, skill_level, primary_discipline, disciplines, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
+          .select('id, user_id, email, full_name, nickname, fight_record, role, skill_level, primary_discipline, disciplines, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
           .order('created_at', { ascending: false }),
         supabase
           .from('activity_posts')
@@ -806,7 +804,7 @@ export default function App() {
           ? !(p.photo_url || '').trim()
           : status === adminFilter);
       const discText = getProfileDisciplines(p).join(' ');
-      const text = `${p.full_name || ''} ${p.nickname || ''} ${p.gym_name || ''} ${discText}`.toLowerCase();
+      const text = `${p.full_name || ''} ${p.nickname || ''} ${p.email || ''} ${p.gym_name || ''} ${discText}`.toLowerCase();
       return okFilter && (!q || text.includes(q));
     });
   }, [profiles, adminFilter, adminSearch]);
@@ -893,10 +891,10 @@ export default function App() {
 
     setAuthBusy(true);
     if (authMode === 'register') {
-      const isAdminEmail =
-        authEmail.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+      const cleanEmail = authEmail.trim().toLowerCase();
+      const isAdminEmail = cleanEmail === ADMIN_EMAIL.toLowerCase();
       const { data, error } = await supabase.auth.signUp({
-        email: authEmail.trim(),
+        email: cleanEmail,
         password: authPassword,
       });
       setAuthBusy(false);
@@ -908,9 +906,10 @@ export default function App() {
         const { error: insertErr } = await supabase.from('profiles').insert([
           {
             user_id: data.user.id,
+            email: cleanEmail,
             full_name: isAdminEmail
               ? 'Administrador General'
-              : authEmail.trim().split('@')[0],
+              : cleanEmail.split('@')[0],
             fight_record: DEFAULT_RECORD,
             role: isAdminEmail ? 'Coach' : 'Atleta',
             skill_level: isAdminEmail ? 'Profesional' : 'Principiante',
@@ -933,7 +932,7 @@ export default function App() {
         isAdminEmail ? 'Cuenta de administrador creada.' : uiCopy.pendingBannerText
       );
     } else {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: authEmail.trim(),
         password: authPassword,
       });
@@ -941,6 +940,12 @@ export default function App() {
       if (error) {
         setAuthError(error.message);
         return;
+      }
+      if (data?.user?.email) {
+        await supabase
+          .from('profiles')
+          .update({ email: data.user.email.toLowerCase() })
+          .eq('user_id', data.user.id);
       }
       setAuthMessage('Sesión iniciada.');
       await loadAll();
@@ -1142,6 +1147,7 @@ export default function App() {
           {
             ...payload,
             user_id: sessionUser.id,
+            email: sessionUser.email?.toLowerCase() || '',
             approval_status: isAdmin ? 'approved' : 'pending',
           },
         ]);
@@ -2575,51 +2581,6 @@ export default function App() {
               </div>
             </div>
 
-            <div className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-3.5">
-              <h3 className="text-xs font-black uppercase tracking-wider text-[#8d7443]">
-                Administradores del club
-              </h3>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="email"
-                  value={newAdminEmail}
-                  onChange={(e) => setNewAdminEmail(e.target.value)}
-                  placeholder="Correo del socio a hacer admin..."
-                  className="flex-1 rounded-xl border border-[#d6c7aa] bg-[#fbf8f1] px-3 py-2 text-sm"
-                />
-                <button
-                  type="button"
-                  disabled={busyActionId === `grant-${newAdminEmail.trim().toLowerCase()}`}
-                  onClick={() => handleGrantAdmin(newAdminEmail)}
-                  className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f3d18a]"
-                >
-                  Hacer admin
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {adminEmails.map((email) => {
-                  const isPrimary = email === ADMIN_EMAIL.toLowerCase();
-                  return (
-                    <span
-                      key={email}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#d6c7aa] bg-[#fbf8f1] px-3 py-1 text-xs font-bold"
-                    >
-                      <span>{email}</span>
-                      {!isPrimary && (
-                        <button
-                          type="button"
-                          onClick={() => handleRevokeAdmin(email)}
-                          className="text-rose-700 hover:underline"
-                        >
-                          Quitar
-                        </button>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-
             <form
               onSubmit={handleSaveUiCopy}
               className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-3.5"
@@ -2702,6 +2663,12 @@ export default function App() {
                 const isApproved = p.approval_status === 'approved';
                 const hasPhoto = Boolean((p.photo_url || '').trim());
                 const discs = getProfileDisciplines(p);
+                const cleanEmail = (p.email || '').trim().toLowerCase();
+                const isProfileAdmin =
+                  cleanEmail && adminEmails.includes(cleanEmail);
+                const isPrimaryAdmin =
+                  cleanEmail === ADMIN_EMAIL.toLowerCase();
+
                 return (
                   <div
                     key={p.id}
@@ -2715,6 +2682,11 @@ export default function App() {
                             Sin foto
                           </span>
                         )}
+                        {isProfileAdmin && (
+                          <span className="ml-2 rounded-full bg-[#161513] px-2 py-0.5 text-[10px] text-[#f3d18a]">
+                            Admin
+                          </span>
+                        )}
                       </p>
                       <span className="shrink-0 rounded-full bg-[#161513] px-2 py-0.5 text-[10px] uppercase text-[#f3d18a]">
                         {p.approval_status || 'pending'}
@@ -2722,6 +2694,7 @@ export default function App() {
                     </div>
                     <p className="text-xs text-[#6f6758]">
                       {p.role} · {discs.join(', ') || p.primary_discipline} · {p.fight_record || DEFAULT_RECORD}
+                      {cleanEmail ? ` · ${cleanEmail}` : ''}
                     </p>
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       {!isApproved && (
@@ -2760,6 +2733,20 @@ export default function App() {
                       >
                         Eliminar
                       </button>
+                      {cleanEmail && !isPrimaryAdmin && (
+                        <button
+                          type="button"
+                          disabled={busyActionId === p.id}
+                          onClick={() =>
+                            isProfileAdmin
+                              ? handleRevokeAdmin(cleanEmail)
+                              : handleGrantAdmin(cleanEmail)
+                          }
+                          className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-bold text-[#161513]"
+                        >
+                          {isProfileAdmin ? 'Quitar admin' : 'Hacer admin'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
