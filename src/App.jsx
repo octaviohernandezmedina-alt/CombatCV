@@ -63,23 +63,17 @@ function getDeterministicOffset(seedStr) {
 }
 
 const ROLES = ['Atleta', 'Coach', 'Gimnasio / Dojo'];
+const PROFILE_TAGS = ['Competidor', 'Coach', 'Compañero de entreno'];
 const SKILL_LEVELS = ['Principiante', 'Intermedio', 'Avanzado', 'Competidor', 'Profesional'];
 const ACTIVITY_TYPES = ['Open Mat', 'Entrenar juntos', 'Interclub', 'Seminario', 'Aviso de gym'];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
-const CARD_MODES = ['Competidor', 'Compañero de entreno', 'Coach / Esquina'];
-const AVAILABILITY_OPTIONS = [
-  { id: 'open', label: 'Libre 24–72 h', dot: 'bg-emerald-600' },
-  { id: 'weekend', label: 'Solo fin de semana', dot: 'bg-amber-500' },
-  { id: 'camp', label: 'Campamento / cerrado', dot: 'bg-rose-600' },
-];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
 const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
 const THEME_STORAGE_KEY = 'combatcv_ui_theme_v1';
 const COOKIE_STORAGE_KEY = 'combatcv_cookie_prefs_v1';
-const CARD_MODES_STORAGE_KEY = 'combatcv_card_modes_v1';
-const AVAILABILITY_STORAGE_KEY = 'combatcv_availability_v1';
+const PROFILE_TAGS_STORAGE_KEY = 'combatcv_profile_tags_v1';
 const BLOCKED_PROFILES_STORAGE_KEY = 'combatcv_blocked_profiles_v1';
 const REPORTS_STORAGE_KEY = 'combatcv_safety_reports_v1';
 const POST_DRAFT_STORAGE_KEY = 'combatcv_post_draft_v1';
@@ -152,18 +146,9 @@ function loadCookiePrefs() {
   }
 }
 
-function loadCardModes() {
+function loadProfileTagsMap() {
   try {
-    const raw = localStorage.getItem(CARD_MODES_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function loadAvailabilityMap() {
-  try {
-    const raw = localStorage.getItem(AVAILABILITY_STORAGE_KEY);
+    const raw = localStorage.getItem(PROFILE_TAGS_STORAGE_KEY);
     return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
@@ -238,10 +223,6 @@ function getMedalLabel(level) {
     Rainbow: 'Profesional',
   };
   return map[level] || 'Principiante';
-}
-
-function getAvailabilityMeta(id) {
-  return AVAILABILITY_OPTIONS.find((opt) => opt.id === id) || AVAILABILITY_OPTIONS[0];
 }
 
 function getCardShareUrl(profileId) {
@@ -419,11 +400,8 @@ function CombatPosterCard({
   postsCount = 0,
   canManage = false,
   isMine = false,
-  cardMode = 'Competidor',
-  availabilityId = 'open',
+  profileTags = [],
   reportedId = '',
-  onChangeMode,
-  onChangeAvailability,
   onBlock,
   onReport,
   onSparrow,
@@ -437,58 +415,18 @@ function CombatPosterCard({
   const codeTag = `${isClubProfile(profile) ? 'CLUB' : 'COMBAT'}-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
   const profileDisciplines = getProfileDisciplines(profile);
   const locationLabel = profile.borough || profile.city_zone || 'CDMX';
-  const availMeta = getAvailabilityMeta(availabilityId);
 
   return (
     <article className="mx-auto w-full max-w-md rounded-3xl border border-[#dfd2b8] bg-[#f7f2e7] p-4 text-[#161513] shadow-xl">
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-full bg-[#161513] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#f7f2e7]">{levelLabel}</span>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#d6c7aa] bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#161513]">
-            <span className={`h-1.5 w-1.5 rounded-full ${availMeta.dot}`} />
-            {availMeta.label}
-          </span>
-          {!isClubProfile(profile) && (
-            <span className="rounded-full border border-[#c6a769] bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-[#8d7443]">{cardMode}</span>
-          )}
+          {profileTags.map((tag) => (
+            <span key={tag} className="rounded-full border border-[#c6a769] bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-[#8d7443]">{tag}</span>
+          ))}
           {isMine && <span className="rounded-full border border-[#161513]/20 bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase">Tú</span>}
         </div>
       </div>
-
-      {!isClubProfile(profile) && isMine && onChangeMode && (
-        <div className="mt-2.5 flex flex-wrap gap-1 rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-1">
-          {CARD_MODES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => onChangeMode(profile.id, m)}
-              className={`flex-1 rounded-xl px-2 py-1 text-[10px] font-extrabold ${
-                cardMode === m ? 'bg-[#161513] text-[#f3d18a]' : 'text-[#6f6758]'
-              }`}
-            >
-              {m === 'Compañero de entreno' ? 'Entreno' : m === 'Coach / Esquina' ? 'Coach' : 'Competidor'}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {isMine && onChangeAvailability && (
-        <div className="mt-2 flex flex-wrap gap-1 rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-1">
-          {AVAILABILITY_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => onChangeAvailability(profile.id, opt.id)}
-              className={`inline-flex flex-1 items-center justify-center gap-1 rounded-xl px-2 py-1 text-[10px] font-extrabold ${
-                availabilityId === opt.id ? 'bg-[#161513] text-[#f3d18a]' : 'text-[#6f6758]'
-              }`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${opt.dot}`} />
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      )}
 
       <div className="relative mt-3 aspect-[4/5] w-full overflow-hidden rounded-2xl border border-[#d6c7aa] bg-[#1e1d1a]">
         {profile.photo_url ? (
@@ -560,11 +498,10 @@ function CombatPosterCard({
   );
 }
 
-function CommunityRowCard({ profile, requestsCount = 0, postsCount = 0, availabilityId = 'open', isMine = false, onOpen }) {
+function CommunityRowCard({ profile, requestsCount = 0, postsCount = 0, profileTags = [], isMine = false, onOpen }) {
   const locationLabel = profile.borough || profile.city_zone || 'CDMX';
   const profileDisciplines = getProfileDisciplines(profile);
   const clubBadge = isClubProfile(profile);
-  const availMeta = getAvailabilityMeta(availabilityId);
   return (
     <button
       type="button"
@@ -576,12 +513,11 @@ function CommunityRowCard({ profile, requestsCount = 0, postsCount = 0, availabi
       <div className="flex items-center gap-3">
         <AvatarBadge profile={profile} size="sm" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <p className="truncate text-sm font-black">{profile.full_name}</p>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6c7aa] bg-white px-2 py-0.5 text-[9px] font-bold text-[#161513]">
-              <span className={`h-1.5 w-1.5 rounded-full ${availMeta.dot}`} />
-              {availMeta.label}
-            </span>
+            {profileTags.map((tag) => (
+              <span key={tag} className="rounded-full border border-[#c6a769] bg-white px-2 py-0.5 text-[9px] font-extrabold text-[#8d7443]">{tag}</span>
+            ))}
             {clubBadge && <span className="rounded-full border border-[#c6a769] bg-white px-2 py-0.5 text-[9px] font-extrabold uppercase text-[#8d7443]">Club</span>}
             {isMine && <span className="rounded-full bg-[#161513] px-2 py-0.5 text-[9px] font-bold uppercase text-[#f3d18a]">Tú</span>}
           </div>
@@ -612,8 +548,7 @@ export default function App() {
   const [copySavedNotice, setCopySavedNotice] = useState('');
   const [uiTheme, setUiTheme] = useState(loadSavedTheme);
   const [themeSavedNotice, setThemeSavedNotice] = useState('');
-  const [cardModes, setCardModes] = useState(loadCardModes);
-  const [availabilityMap, setAvailabilityMap] = useState(loadAvailabilityMap);
+  const [profileTagsMap, setProfileTagsMap] = useState(loadProfileTagsMap);
   const [blockedIds, setBlockedIds] = useState(loadBlockedIds);
   const [reports, setReports] = useState(loadReports);
   const [reportedId, setReportedId] = useState('');
@@ -670,6 +605,7 @@ export default function App() {
   const [editingId, setEditingId] = useState('');
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState(ROLES[0]);
+  const [selectedTags, setSelectedTags] = useState([]);
   const [skillLevel, setSkillLevel] = useState(SKILL_LEVELS[0]);
   const [primaryDiscipline, setPrimaryDiscipline] = useState(DISCIPLINES[0]);
   const [fightRecord, setFightRecord] = useState(DEFAULT_RECORD);
@@ -717,6 +653,7 @@ export default function App() {
     if (profileDraft && (profileDraft.fullName || profileDraft.bio || profileDraft.gymName)) {
       setFullName(profileDraft.fullName || '');
       setRole(profileDraft.role || ROLES[0]);
+      setSelectedTags(Array.isArray(profileDraft.selectedTags) ? profileDraft.selectedTags : []);
       setRegisterAccountType(profileDraft.registerAccountType || 'user');
       setSkillLevel(profileDraft.skillLevel || SKILL_LEVELS[0]);
       setPrimaryDiscipline(profileDraft.primaryDiscipline || DISCIPLINES[0]);
@@ -744,16 +681,16 @@ export default function App() {
   useEffect(() => {
     try {
       if (editingId) return;
-      if (!fullName && !bio && !gymName && !weightClass) {
+      if (!fullName && !bio && !gymName && !weightClass && selectedTags.length === 0) {
         localStorage.removeItem(PROFILE_DRAFT_STORAGE_KEY);
       } else {
         localStorage.setItem(
           PROFILE_DRAFT_STORAGE_KEY,
-          JSON.stringify({ fullName, role, registerAccountType, skillLevel, primaryDiscipline, fightRecord, weightClass, gymName, borough, bio })
+          JSON.stringify({ fullName, role, selectedTags, registerAccountType, skillLevel, primaryDiscipline, fightRecord, weightClass, gymName, borough, bio })
         );
       }
     } catch {}
-  }, [editingId, fullName, role, registerAccountType, skillLevel, primaryDiscipline, fightRecord, weightClass, gymName, borough, bio]);
+  }, [editingId, fullName, role, selectedTags, registerAccountType, skillLevel, primaryDiscipline, fightRecord, weightClass, gymName, borough, bio]);
 
   useEffect(() => {
     const forcePaint = () => {
@@ -801,20 +738,8 @@ export default function App() {
     return false;
   }
 
-  function handleChangeCardMode(profileId, mode) {
-    const next = { ...cardModes, [profileId]: mode };
-    setCardModes(next);
-    try {
-      localStorage.setItem(CARD_MODES_STORAGE_KEY, JSON.stringify(next));
-    } catch {}
-  }
-
-  function handleChangeAvailability(profileId, availId) {
-    const next = { ...availabilityMap, [profileId]: availId };
-    setAvailabilityMap(next);
-    try {
-      localStorage.setItem(AVAILABILITY_STORAGE_KEY, JSON.stringify(next));
-    } catch {}
+  function toggleProfileTag(tag) {
+    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
   }
 
   function handleBlockProfile(profile) {
@@ -888,15 +813,18 @@ export default function App() {
     const q = searchQuery.trim().toLowerCase();
     return visibleProfiles.filter((p) => {
       const discs = getProfileDisciplines(p);
+      const tags = profileTagsMap[p.id] || [];
       const okB = selectedBorough === 'Todas' || (p.borough || 'CDMX') === selectedBorough;
       const okD = selectedDiscipline === 'Todas' || discs.includes(selectedDiscipline);
       const okR =
         selectedRole === 'Todos' ||
-        (selectedRole === 'Clubes' ? isClubProfile(p) : (p.role || 'Atleta') === selectedRole);
-      const text = `${p.full_name || ''} ${p.gym_name || ''} ${p.borough || ''} ${discs.join(' ')}`.toLowerCase();
+        (selectedRole === 'Clubes'
+          ? isClubProfile(p)
+          : (p.role || 'Atleta') === selectedRole || tags.includes(selectedRole));
+      const text = `${p.full_name || ''} ${p.gym_name || ''} ${p.borough || ''} ${discs.join(' ')} ${tags.join(' ')}`.toLowerCase();
       return okB && okD && okR && (!q || text.includes(q));
     });
-  }, [visibleProfiles, searchQuery, selectedBorough, selectedDiscipline, selectedRole]);
+  }, [visibleProfiles, searchQuery, selectedBorough, selectedDiscipline, selectedRole, profileTagsMap]);
 
   const filteredPosts = useMemo(
     () => (postFilterType === 'Todas' ? posts : posts.filter((p) => p.activity_type === postFilterType)),
@@ -1041,6 +969,7 @@ export default function App() {
     setFullName(profile.full_name || '');
     const nextRole = profile.role || ROLES[0];
     setRole(nextRole);
+    setSelectedTags(Array.isArray(profileTagsMap[profile.id]) ? profileTagsMap[profile.id] : []);
     setRegisterAccountType(nextRole === 'Gimnasio / Dojo' ? 'club' : 'user');
     setSkillLevel(getMedalLabel(profile.skill_level));
     setPrimaryDiscipline(profile.primary_discipline || DISCIPLINES[0]);
@@ -1085,14 +1014,21 @@ export default function App() {
       photo_url: finalPhoto,
       bio: bio.trim(),
     };
-    const { error } = editingId
-      ? await supabase.from('profiles').update(payload).eq('id', editingId)
+    const res = editingId
+      ? await supabase.from('profiles').update(payload).eq('id', editingId).select('id').single()
       : await supabase.from('profiles').insert([
           { ...payload, user_id: sessionUser.id, email: (sessionUser.email || '').trim().toLowerCase(), approval_status: isAdmin ? 'approved' : 'pending' },
-        ]);
+        ]).select('id').single();
     setSaving(false);
-    if (error) return setSaveError(error.message);
+    if (res.error) return setSaveError(res.error.message);
+    const savedId = res.data?.id || editingId;
+    if (savedId) {
+      const nextTags = { ...profileTagsMap, [savedId]: resolvedRole === 'Gimnasio / Dojo' ? [] : selectedTags };
+      setProfileTagsMap(nextTags);
+      try { localStorage.setItem(PROFILE_TAGS_STORAGE_KEY, JSON.stringify(nextTags)); } catch {}
+    }
     setEditingId('');
+    setSelectedTags([]);
     setPhotoFile(null);
     try { localStorage.removeItem(PROFILE_DRAFT_STORAGE_KEY); } catch {}
     await loadAll();
@@ -1421,6 +1357,7 @@ export default function App() {
                 <option value="Todos">Todos</option>
                 <option value="Clubes">Clubes ({clubsCount})</option>
                 {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                {PROFILE_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             {activeTab === 'Comunidad' && (
@@ -1431,6 +1368,7 @@ export default function App() {
                     ['Clubes', `Clubes (${clubsCount})`],
                     ['Atleta', 'Atletas'],
                     ['Coach', 'Coaches'],
+                    ['Competidor', 'Competidores'],
                   ].map(([val, label]) => (
                     <button
                       key={val}
@@ -1505,7 +1443,7 @@ export default function App() {
                     profile={p}
                     requestsCount={requestsCountByProfile[p.id] || 0}
                     postsCount={postsCountByProfile[p.id] || 0}
-                    availabilityId={availabilityMap[p.id] || 'open'}
+                    profileTags={profileTagsMap[p.id] || []}
                     isMine={isOwnProfile(p)}
                     onOpen={setSelectedProfile}
                   />
@@ -1636,12 +1574,9 @@ export default function App() {
                   profile={myProfile}
                   requestsCount={requestsCountByProfile[myProfile.id] || 0}
                   postsCount={postsCountByProfile[myProfile.id] || 0}
+                  profileTags={profileTagsMap[myProfile.id] || []}
                   canManage
                   isMine
-                  cardMode={cardModes[myProfile.id] || 'Competidor'}
-                  availabilityId={availabilityMap[myProfile.id] || 'open'}
-                  onChangeMode={handleChangeCardMode}
-                  onChangeAvailability={handleChangeAvailability}
                   onSparrow={() => setActiveTab('Encuentros')}
                   onShare={async (p) => {
                     await navigator.clipboard?.writeText(getCardShareUrl(p.id));
@@ -1694,6 +1629,28 @@ export default function App() {
                   <select value={skillLevel} onChange={(e) => setSkillLevel(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{SKILL_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select>
                   <select value={primaryDiscipline} onChange={(e) => setPrimaryDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}</select>
                 </div>
+                {registerAccountType !== 'club' && (
+                  <div className="rounded-xl border border-[#e0d4bc] bg-white p-3 text-[#161513]">
+                    <p className="text-[11px] font-extrabold uppercase text-[#8d7443]">Roles / facetas en tu perfil (puedes elegir varias)</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {PROFILE_TAGS.map((tag) => {
+                        const active = selectedTags.includes(tag);
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => toggleProfileTag(tag)}
+                            className={`rounded-full px-3 py-1 text-xs font-bold ${
+                              active ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#d6c7aa] bg-[#fbf8f1] text-[#161513]'
+                            }`}
+                          >
+                            {active ? '✓ ' : '+ '}{tag}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 <div className="grid gap-2 sm:grid-cols-3">
                   <input type="text" value={fightRecord} onChange={(e) => setFightRecord(e.target.value)} placeholder="Récord" className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                   <input type="text" value={weightClass} onChange={(e) => setWeightClass(e.target.value)} placeholder={registerAccountType === 'club' ? 'Cupo / tatami' : 'Peso'} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
@@ -2028,13 +1985,10 @@ export default function App() {
                 profile={selectedProfile}
                 requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
                 postsCount={postsCountByProfile[selectedProfile.id] || 0}
+                profileTags={profileTagsMap[selectedProfile.id] || []}
                 canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
                 isMine={isOwnProfile(selectedProfile)}
-                cardMode={cardModes[selectedProfile.id] || 'Competidor'}
-                availabilityId={availabilityMap[selectedProfile.id] || 'open'}
                 reportedId={reportedId}
-                onChangeMode={handleChangeCardMode}
-                onChangeAvailability={handleChangeAvailability}
                 onBlock={handleBlockProfile}
                 onReport={handleReportProfile}
                 onSparrow={(p) => { closeProfileModal(); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
