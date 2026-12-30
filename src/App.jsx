@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabaseClient';
+import { NavIcon } from './components/AppIcons';
 
 const DISCIPLINES = [
   'Boxeo',
@@ -44,11 +45,11 @@ const DEFAULT_UI_COPY = {
 };
 
 const BASE_TABS = [
-  { id: 'Inicio', label: 'Inicio', icon: '⌂' },
-  { id: 'Tablero', label: 'Tablero', icon: '◫' },
-  { id: 'Comunidad', label: 'Comunidad', icon: '◉' },
-  { id: 'Encuentros', label: 'Encuentros', icon: '⇄' },
-  { id: 'Mi carta', label: 'Mi carta', icon: '▣' },
+  { id: 'Inicio', label: 'Inicio' },
+  { id: 'Tablero', label: 'Tablero' },
+  { id: 'Comunidad', label: 'Comunidad' },
+  { id: 'Encuentros', label: 'Encuentros' },
+  { id: 'Mi carta', label: 'Mi carta' },
 ];
 
 function getMedalLabel(level) {
@@ -411,7 +412,7 @@ export default function App() {
 
   const tabs = useMemo(() => {
     if (!isAdmin) return BASE_TABS;
-    return [...BASE_TABS, { id: 'Admin', label: 'Admin', icon: '⚙' }];
+    return [...BASE_TABS, { id: 'Admin', label: 'Admin' }];
   }, [isAdmin]);
 
   const myProfile = useMemo(
@@ -1214,6 +1215,7 @@ export default function App() {
                       : 'text-[#6f6758] hover:bg-[#faf6ee] hover:text-[#161513]'
                   }`}
                 >
+                  <NavIcon name={tab.id} className="h-3.5 w-3.5" />
                   <span>{tab.label}</span>
                   {badge > 0 && (
                     <span className="rounded-full bg-[#161513] px-1.5 py-0.5 text-[10px] font-bold text-[#f3d18a]">
@@ -1265,23 +1267,26 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('Tablero')}
-                className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
               >
-                Ver tablero
+                <NavIcon name="Tablero" className="h-3.5 w-3.5" />
+                <span>Ver tablero</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('Comunidad')}
-                className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-4 py-2 text-xs font-bold"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-4 py-2 text-xs font-bold"
               >
-                Comunidad
+                <NavIcon name="Comunidad" className="h-3.5 w-3.5" />
+                <span>Comunidad</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('Mi carta')}
-                className="rounded-lg border border-[#e5dac4] bg-white px-4 py-2 text-xs font-bold"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5dac4] bg-white px-4 py-2 text-xs font-bold"
               >
-                {sessionUser ? 'Mi carta' : 'Iniciar sesión'}
+                <NavIcon name="Mi carta" className="h-3.5 w-3.5" />
+                <span>{sessionUser ? 'Mi carta' : 'Iniciar sesión'}</span>
               </button>
             </div>
           </section>
@@ -2235,7 +2240,7 @@ export default function App() {
                   : 'text-[#6f6758]'
               }`}
             >
-              <span className="text-sm leading-none">{tab.icon}</span>
+              <NavIcon name={tab.id} className="h-4 w-4" />
               <span className="mt-0.5 truncate">{tab.label}</span>
               {badge > 0 && (
                 <span className="absolute right-1.5 top-1 rounded-full bg-[#161513] px-1 text-[9px] font-bold text-[#f3d18a]">
