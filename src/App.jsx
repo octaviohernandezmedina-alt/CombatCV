@@ -67,6 +67,7 @@ const PROFILE_TAGS = ['Competidor', 'Coach', 'Compañero de entreno'];
 const SKILL_LEVELS = ['Principiante', 'Intermedio', 'Avanzado', 'Competidor', 'Profesional'];
 const ACTIVITY_TYPES = ['Open Mat', 'Entrenar juntos', 'Interclub', 'Seminario', 'Aviso de gym'];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
+const FEEDBACK_CATEGORIES = ['Mejora', 'Error / Bug', 'Club o alianza', 'Otro'];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
@@ -563,6 +564,12 @@ export default function App() {
   const [posts, setPosts] = useState([]);
   const [reactions, setReactions] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [feedbackMessages, setFeedbackMessages] = useState([]);
+
+  const [feedbackCategory, setFeedbackCategory] = useState(FEEDBACK_CATEGORIES[0]);
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [sendingFeedback, setSendingFeedback] = useState(false);
+  const [feedbackStatus, setFeedbackStatus] = useState('');
 
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [copiedId, setCopiedId] = useState('');
@@ -891,9 +898,11 @@ export default function App() {
       supabase.from('admin_users').select('email'),
       supabase.from('activity_reactions').select('id, post_id, user_id, reaction_type'),
     ]);
+    let adminList = [ADMIN_EMAIL.toLowerCase()];
     if (!adminsRes.error) {
       const list = (adminsRes.data || []).map((r) => String(r.email || '').toLowerCase());
-      setAdminEmails(Array.from(new Set([ADMIN_EMAIL.toLowerCase(), ...list.filter(Boolean)])));
+      adminList = Array.from(new Set([ADMIN_EMAIL.toLowerCase(), ...list.filter(Boolean)]));
+      setAdminEmails(adminList);
     }
     if (!reactRes.error) setReactions(reactRes.data || []);
     if (!settingsRes.error && Array.isArray(settingsRes.data)) {
@@ -924,6 +933,18 @@ export default function App() {
     }
     if (!postRes.error) setPosts(postRes.data || []);
     if (!reqRes.error) setRequests(reqRes.data || []);
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const currentEmail = (sessionData?.session?.user?.email || '').toLowerCase();
+    if (currentEmail && adminList.includes(currentEmail)) {
+      const fbRes = await supabase
+        .from('feedback_messages')
+        .select('id, sender_user_id, sender_email, sender_name, category, message, status, created_at')
+        .order('created_at', { ascending: false });
+      if (!fbRes.error) setFeedbackMessages(fbRes.data || []);
+    } else {
+      setFeedbackMessages([]);
+    }
   }
 
   useEffect(() => {
@@ -932,6 +953,12 @@ export default function App() {
     loadAll();
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (isAdmin) {
+      loadAll();
+    }
+  }, [isAdmin]);
 
   useEffect(() => {
     if (!photoFile) return setPhotoPreview('');
@@ -1157,6 +1184,29 @@ export default function App() {
     await loadAll();
   }
 
+  async function handleSendFeedback(e) {
+    e.preventDefault();
+    setFeedbackStatus('');
+    if (!sessionUser) return setFeedbackStatus('Inicia sesión en Mi carta para enviar tu sugerencia al admin.');
+    if (!feedbackMessage.trim()) return setFeedbackStatus('Escribe tu sugerencia o detalle.');
+    setSendingFeedback(true);
+    const { error } = await supabase.from('feedback_messages').insert([
+      {
+        sender_user_id: sessionUser.id,
+        sender_email: (sessionUser.email || '').trim().toLowerCase(),
+        sender_name: myProfile?.full_name || sessionUser.email || 'Usuario',
+        category: feedbackCategory,
+        message: feedbackMessage.trim(),
+        status: 'Nuevo',
+      },
+    ]);
+    setSendingFeedback(false);
+    if (error) return setFeedbackStatus(error.message);
+    setFeedbackMessage('');
+    setFeedbackStatus('Enviado al administrador.');
+    if (isAdmin) await loadAll();
+  }
+
   async function handleUpdateRequestStatus(req, status) {
     setBusyActionId(req.id);
     await supabase.from('sparring_requests').update({ status }).eq('id', req.id);
@@ -1200,6 +1250,11 @@ export default function App() {
     });
   }, [profiles, adminFilter, adminSearch]);
 
+  const unreadFeedbackCount = useMemo(
+    () => feedbackMessages.filter((m) => (m.status || 'Nuevo') === 'Nuevo').length,
+    [feedbackMessages]
+  );
+
   return (
     <div data-paint={paintTick} style={themeStyle} className="min-h-screen pb-28 md:pb-12">
       {showSplash && (
@@ -1240,16 +1295,63 @@ export default function App() {
         )}
 
         {activeTab === 'Inicio' && (
-          <section style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-3xl border border-[#e0d4bc] p-6">
-            <p style={{ color: uiTheme.accentColor }} className="text-[10px] font-extrabold uppercase tracking-[0.2em]">{uiCopy.heroEyebrow}</p>
-            <h2 className="mt-1.5 text-3xl font-black">{uiCopy.heroTitle}</h2>
-            <p className="mt-2.5 text-sm opacity-85">{uiCopy.heroSubtitle}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setActiveTab('Tablero')} className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">Ver tablero</button>
-              <button type="button" onClick={() => { setSelectedRole('Clubes'); setActiveTab('Comunidad'); }} className="rounded-full border border-[#c6a769] bg-white px-4 py-2 text-xs font-extrabold uppercase text-[#161513]">Clubes ({clubsCount})</button>
-              <button type="button" onClick={() => setActiveTab('Mi carta')} className="rounded-full border border-[#161513]/20 bg-white px-4 py-2 text-xs font-extrabold uppercase text-[#161513]">{myProfile ? 'Mi carta' : 'Registrar usuario o club'}</button>
-            </div>
-          </section>
+          <div className="space-y-4">
+            <section style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-3xl border border-[#e0d4bc] p-6">
+              <p style={{ color: uiTheme.accentColor }} className="text-[10px] font-extrabold uppercase tracking-[0.2em]">{uiCopy.heroEyebrow}</p>
+              <h2 className="mt-1.5 text-3xl font-black">{uiCopy.heroTitle}</h2>
+              <p className="mt-2.5 text-sm opacity-85">{uiCopy.heroSubtitle}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setActiveTab('Tablero')} className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">Ver tablero</button>
+                <button type="button" onClick={() => { setSelectedRole('Clubes'); setActiveTab('Comunidad'); }} className="rounded-full border border-[#c6a769] bg-white px-4 py-2 text-xs font-extrabold uppercase text-[#161513]">Clubes ({clubsCount})</button>
+                <button type="button" onClick={() => setActiveTab('Mi carta')} className="rounded-full border border-[#161513]/20 bg-white px-4 py-2 text-xs font-extrabold uppercase text-[#161513]">{myProfile ? 'Mi carta' : 'Registrar usuario o club'}</button>
+              </div>
+            </section>
+
+            <section style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-3xl border border-[#e0d4bc] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wider">Contacta con nosotros</h3>
+                  <p className="text-xs opacity-75">Sugerencias, mejoras o fallos: llega directo y en privado al administrador.</p>
+                </div>
+                <span className="rounded-full border border-[#c6a769] bg-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-[#8d7443]">Privado · Admin</span>
+              </div>
+              <form onSubmit={handleSendFeedback} className="mt-3 space-y-2.5">
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={feedbackCategory}
+                    onChange={(e) => setFeedbackCategory(e.target.value)}
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-bold text-[#161513]"
+                  >
+                    {FEEDBACK_CATEGORIES.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+                  </select>
+                  {!sessionUser && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('Mi carta')}
+                      className="rounded-xl border border-[#161513]/20 bg-white px-3 py-2 text-xs font-bold text-[#161513] underline underline-offset-2"
+                    >
+                      Inicia sesión para enviar
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  rows={3}
+                  value={feedbackMessage}
+                  onChange={(e) => setFeedbackMessage(e.target.value)}
+                  placeholder="Cuéntanos qué mejorar, reportar o proponer para CombatCV..."
+                  className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]"
+                />
+                {feedbackStatus && <p className="text-xs font-bold text-[#8d7443]">{feedbackStatus}</p>}
+                <button
+                  type="submit"
+                  disabled={sendingFeedback}
+                  className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]"
+                >
+                  {sendingFeedback ? 'Enviando...' : 'Enviar al admin'}
+                </button>
+              </form>
+            </section>
+          </div>
         )}
 
         {activeTab === 'Tablero' && (
@@ -1681,12 +1783,67 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-black uppercase">Admin Total</h2>
               <div className="flex flex-wrap gap-1.5">
-                {[['perfiles', 'Perfiles'], ['diseno', 'Colores y letras'], ['textos', 'Palabras'], ['tablero', 'Tablero'], ['encuentros', 'Encuentros'], ['reportes', `Reportes (${reports.length})`]].map(([id, label]) => (
+                {[
+                  ['perfiles', 'Perfiles'],
+                  ['diseno', 'Colores y letras'],
+                  ['textos', 'Palabras'],
+                  ['tablero', 'Tablero'],
+                  ['encuentros', 'Encuentros'],
+                  ['reportes', `Reportes (${reports.length})`],
+                  ['buzon', `Buzón (${unreadFeedbackCount})`],
+                ].map(([id, label]) => (
                   <button key={id} type="button" onClick={() => setAdminSection(id)} className={`rounded-full px-3 py-1 text-xs font-bold ${adminSection === id ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#e0d4bc] bg-white text-[#161513]'}`}>{label}</button>
                 ))}
               </div>
             </div>
             {adminNotice && <p className="text-xs font-bold text-[#8d7443]">{adminNotice}</p>}
+            {adminSection === 'buzon' && (
+              <div className="space-y-2.5">
+                {feedbackMessages.length === 0 ? (
+                  <p className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-xs text-[#6f6758]">No hay sugerencias ni mensajes en el buzón.</p>
+                ) : (
+                  feedbackMessages.map((msg) => (
+                    <div key={msg.id} className="rounded-xl border border-[#e0d4bc] bg-white p-3.5 text-[#161513]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold">{msg.sender_name || msg.sender_email || 'Usuario'} · <span className="text-[#8d7443]">{msg.category}</span></p>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${(msg.status || 'Nuevo') === 'Nuevo' ? 'bg-[#161513] text-[#f3d18a]' : 'bg-[#efe7d6] text-[#6f6758]'}`}>
+                          {msg.status || 'Nuevo'}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-xs text-[#3a352c]">{msg.message}</p>
+                      <p className="mt-1 text-[10px] opacity-70">{msg.sender_email} · {new Date(msg.created_at).toLocaleString()}</p>
+                      <div className="mt-2.5 flex gap-2">
+                        {(msg.status || 'Nuevo') !== 'Leído' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await supabase.from('feedback_messages').update({ status: 'Leído' }).eq('id', msg.id);
+                              setAdminNotice('Mensaje marcado como leído.');
+                              await loadAll();
+                            }}
+                            className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white"
+                          >
+                            Marcar leído
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm('¿Borrar este mensaje del buzón?')) return;
+                            await supabase.from('feedback_messages').delete().eq('id', msg.id);
+                            setAdminNotice('Mensaje eliminado.');
+                            await loadAll();
+                          }}
+                          className="rounded-full border border-rose-700/30 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700"
+                        >
+                          Borrar
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
             {adminSection === 'reportes' && (
               <div className="space-y-2.5">
                 {reports.length === 0 ? (
