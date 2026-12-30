@@ -45,11 +45,11 @@ const DEFAULT_UI_COPY = {
 };
 
 const BASE_TABS = [
-  { id: 'Inicio', label: 'Inicio' },
-  { id: 'Tablero', label: 'Tablero' },
-  { id: 'Comunidad', label: 'Comunidad' },
-  { id: 'Encuentros', label: 'Encuentros' },
-  { id: 'Mi carta', label: 'Mi carta' },
+  { id: 'Inicio', label: 'Inicio', icon: '⌂' },
+  { id: 'Tablero', label: 'Tablero', icon: '◫' },
+  { id: 'Comunidad', label: 'Comunidad', icon: '◉' },
+  { id: 'Encuentros', label: 'Encuentros', icon: '⇄' },
+  { id: 'Mi carta', label: 'Mi carta', icon: '▣' },
 ];
 
 function loadSavedCopy() {
@@ -472,7 +472,7 @@ export default function App() {
 
   const tabs = useMemo(() => {
     if (!isAdmin) return BASE_TABS;
-    return [...BASE_TABS, { id: 'Admin', label: 'Admin' }];
+    return [...BASE_TABS, { id: 'Admin', label: 'Admin', icon: '⚙' }];
   }, [isAdmin]);
 
   const myProfile = useMemo(
@@ -491,6 +491,42 @@ export default function App() {
     [profiles, myProfile]
   );
 
+  const adminAnalytics = useMemo(() => {
+    const totalProfiles = profiles.length;
+    const approvedProfiles = profiles.filter(
+      (p) => p.approval_status === 'approved'
+    ).length;
+    const withPhotoCount = profiles.filter((p) =>
+      Boolean(p.photo_url?.trim())
+    ).length;
+    const photoAdoptionPct = totalProfiles
+      ? Math.round((withPhotoCount / totalProfiles) * 100)
+      : 0;
+    const totalPosts = posts.length;
+    const totalReactions = posts.reduce(
+      (acc, post) =>
+        acc +
+        (post.going_count || 0) +
+        (post.interested_count || 0) +
+        (post.kudos_count || 0),
+      0
+    );
+    const totalRequests = requests.length;
+    const acceptedRequests = requests.filter(
+      (r) => r.status === 'Aceptada'
+    ).length;
+    return {
+      totalProfiles,
+      approvedProfiles,
+      photoAdoptionPct,
+      withPhotoCount,
+      totalPosts,
+      totalReactions,
+      totalRequests,
+      acceptedRequests,
+    };
+  }, [profiles, posts, requests]);
+
   function toggleDiscipline(discipline) {
     setSelectedDisciplines((prev) => {
       const exists = prev.includes(discipline);
@@ -506,7 +542,6 @@ export default function App() {
   async function handleSaveUiCopy(e) {
     e.preventDefault();
     setCopySavedNotice('Guardando para todos...');
-
     const { error } = await supabase.from('app_settings').upsert(
       {
         key: 'ui_copy',
@@ -515,18 +550,15 @@ export default function App() {
       },
       { onConflict: 'key' }
     );
-
     if (error) {
       setCopySavedNotice(`Error al guardar: ${error.message}`);
       return;
     }
-
     try {
       localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
     } catch {
       // ignore
     }
-
     setCopySavedNotice('Guardado para todos los socios.');
     setTimeout(() => setCopySavedNotice(''), 2500);
   }
@@ -1153,7 +1185,7 @@ export default function App() {
       !requestMessage.trim()
     ) {
       setRequestError(
-        'Completa fecha, hora, lugar (nombre del gimnasio) y descripción para enviar.'
+        'Completa fecha (calendario), hora, lugar o gimnasio y descripción.'
       );
       return;
     }
@@ -1741,7 +1773,7 @@ export default function App() {
                     type="text"
                     value={zoneNote}
                     onChange={(e) => setZoneNote(e.target.value)}
-                    placeholder="Lugar (nombre del gimnasio, obligatorio)"
+                    placeholder="Lugar o gimnasio (obligatorio, ej. Libra por Libra)"
                     required
                     className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
@@ -1917,7 +1949,7 @@ export default function App() {
                                   type="text"
                                   value={acceptPlace}
                                   onChange={(e) => setAcceptPlace(e.target.value)}
-                                  placeholder="Lugar (nombre del gimnasio)"
+                                  placeholder="Lugar o gimnasio"
                                   className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs"
                                 />
                                 <div className="flex gap-2">
@@ -2247,6 +2279,37 @@ export default function App() {
               </span>
             </div>
 
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-xl border border-[#e0d4bc] bg-white p-3">
+                <p className="text-[10px] font-bold uppercase text-[#6f6758]">Cartas</p>
+                <p className="mt-0.5 text-xl font-black">{adminAnalytics.totalProfiles}</p>
+                <p className="text-[10px] text-[#6f6758]">
+                  {adminAnalytics.approvedProfiles} aprobadas
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#e0d4bc] bg-white p-3">
+                <p className="text-[10px] font-bold uppercase text-[#6f6758]">Con foto</p>
+                <p className="mt-0.5 text-xl font-black">{adminAnalytics.photoAdoptionPct}%</p>
+                <p className="text-[10px] text-[#6f6758]">
+                  {adminAnalytics.withPhotoCount} registros
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#e0d4bc] bg-white p-3">
+                <p className="text-[10px] font-bold uppercase text-[#6f6758]">Tablero</p>
+                <p className="mt-0.5 text-xl font-black">{adminAnalytics.totalPosts}</p>
+                <p className="text-[10px] text-[#6f6758]">
+                  {adminAnalytics.totalReactions} reacciones
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#e0d4bc] bg-white p-3">
+                <p className="text-[10px] font-bold uppercase text-[#6f6758]">Entrenos</p>
+                <p className="mt-0.5 text-xl font-black">{adminAnalytics.totalRequests}</p>
+                <p className="text-[10px] text-[#6f6758]">
+                  {adminAnalytics.acceptedRequests} aceptados
+                </p>
+              </div>
+            </div>
+
             <form
               onSubmit={handleSaveUiCopy}
               className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-3.5"
@@ -2416,4 +2479,45 @@ export default function App() {
             </div>
             <CombatPosterCard
               profile={selectedProfile}
-              requestsCount={requestsCountByProfile[selectedProfile.id] ||
+              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
+              postsCount={postsCountByProfile[selectedProfile.id] || 0}
+              canManage={canManageProfile(selectedProfile)}
+              isMine={Boolean(sessionUser && selectedProfile.user_id === sessionUser.id)}
+              onSparrow={startRequestForProfile}
+              onShare={handleShareCard}
+              onEdit={handleStartEdit}
+              onDelete={handleDeleteProfile}
+              copiedId={copiedId}
+            />
+          </div>
+        </div>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e0d4bc] bg-[#fbf8f1]/95 px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+        {tabs.map((tab) => {
+          const badge = getTabBadge(tab.id);
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-1 py-1.5 text-[10px] font-extrabold ${
+                activeTab === tab.id
+                  ? 'bg-[#161513] text-[#f7f2e7]'
+                  : 'text-[#6f6758]'
+              }`}
+            >
+              <span className="text-sm leading-none">{tab.icon}</span>
+              <span className="mt-0.5 truncate">{tab.label}</span>
+              {badge > 0 && (
+                <span className="absolute right-1.5 top-1 rounded-full bg-[#c6a769] px-1 text-[9px] font-black text-[#161513]">
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
