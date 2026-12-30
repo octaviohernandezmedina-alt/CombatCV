@@ -404,6 +404,9 @@ export default function App() {
   const [uiCopy, setUiCopy] = useState(loadSavedCopy);
   const [copySavedNotice, setCopySavedNotice] = useState('');
 
+  const [adminEmails, setAdminEmails] = useState([ADMIN_EMAIL.toLowerCase()]);
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profilesError, setProfilesError] = useState('');
@@ -411,6 +414,7 @@ export default function App() {
   const [selectedProfile, setSelectedProfile] = useState(null);
 
   const [posts, setPosts] = useState([]);
+  const [reactions, setReactions] = useState([]);
   const [postFilterType, setPostFilterType] = useState('Todas');
   const [postAuthor, setPostAuthor] = useState('');
   const [postClub, setPostClub] = useState('');
@@ -480,7 +484,7 @@ export default function App() {
 
   const isAdmin =
     Boolean(sessionUser?.email) &&
-    sessionUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    adminEmails.includes(sessionUser.email.toLowerCase());
 
   const tabs = useMemo(() => {
     if (!isAdmin) return BASE_TABS;
@@ -557,6 +561,53 @@ export default function App() {
     return Boolean(myProfile && post.profile_id === myProfile.id);
   }
 
+  async function handleGrantAdmin(emailInput) {
+    const clean = (emailInput || '').trim().toLowerCase();
+    setAdminNotice('');
+    if (!isAdmin) {
+      setAdminNotice('Solo un administrador puede asignar roles.');
+      return;
+    }
+    if (!clean || !clean.includes('@')) {
+      setAdminNotice('Escribe un correo válido para asignar como admin.');
+      return;
+    }
+    setBusyActionId(`grant-${clean}`);
+    const { error } = await supabase
+      .from('admin_users')
+      .upsert({ email: clean }, { onConflict: 'email' });
+    setBusyActionId('');
+    if (error) {
+      setAdminNotice(`Error al asignar admin: ${error.message}`);
+      return;
+    }
+    setNewAdminEmail('');
+    setAdminNotice(`${clean} ahora es administrador.`);
+    await loadAll();
+  }
+
+  async function handleRevokeAdmin(emailInput) {
+    const clean = (emailInput || '').trim().toLowerCase();
+    setAdminNotice('');
+    if (!isAdmin) return;
+    if (clean === ADMIN_EMAIL.toLowerCase()) {
+      setAdminNotice('No puedes quitar el admin principal.');
+      return;
+    }
+    setBusyActionId(`revoke-${clean}`);
+    const { error } = await supabase
+      .from('admin_users')
+      .delete()
+      .eq('email', clean);
+    setBusyActionId('');
+    if (error) {
+      setAdminNotice(`Error al quitar admin: ${error.message}`);
+      return;
+    }
+    setAdminNotice(`Se quitó el rol de admin a ${clean}.`);
+    await loadAll();
+  }
+
   async function handleSaveUiCopy(e) {
     e.preventDefault();
     setCopySavedNotice('Guardando para todos...');
@@ -609,25 +660,43 @@ export default function App() {
     setLoadingProfiles(true);
     setProfilesError('');
 
-    const [pRes, postRes, reqRes, settingsRes] = await Promise.all([
-      supabase
-        .from('profiles')
-        .select('id, user_id, full_name, nickname, fight_record, role, skill_level, primary_discipline, disciplines, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('activity_posts')
-        .select('id, author_name, author_role, profile_id, discipline, activity_type, zone_note, content, kudos_count, club_name, event_date, level_tag, interested_count, going_count, created_at')
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('sparring_requests')
-        .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status, agreed_time, agreed_date, agreed_place')
-        .order('created_at', { ascending: false }),
-      supabase
-        .from('app_settings')
-        .select('value')
-        .eq('key', 'ui_copy')
-        .maybeSingle(),
-    ]);
+    const [pRes, postRes, reqRes, settingsRes, adminsRes, reactRes] =
+      await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, user_id, full_name, nickname, fight_record, role, skill_level, primary_discipline, disciplines, weight_class, height_cm, gym_name, schedule_note, city_zone, photo_url, bio, approval_status')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('activity_posts')
+          .select('id, author_name, author_role, profile_id, discipline, activity_type, zone_note, content, kudos_count, club_name, event_date, level_tag, interested_count, going_count, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('sparring_requests')
+          .select('id, requester_user_id, requester_name, target_profile_id, target_name, discipline, zone_note, message, status, agreed_time, agreed_date, agreed_place')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'ui_copy')
+          .maybeSingle(),
+        supabase.from('admin_users').select('email'),
+        supabase
+          .from('activity_reactions')
+          .select('id, post_id, user_id, reaction_type'),
+      ]);
+
+    if (!adminsRes.error) {
+      const list = (adminsRes.data || []).map((r) =>
+        String(r.email || '').toLowerCase()
+      );
+      setAdminEmails(
+        Array.from(new Set([ADMIN_EMAIL.toLowerCase(), ...list.filter(Boolean)]))
+      );
+    }
+
+    if (!reactRes.error) {
+      setReactions(reactRes.data || []);
+    }
 
     if (!settingsRes.error && settingsRes.data?.value) {
       const mergedCopy = { ...DEFAULT_UI_COPY, ...settingsRes.data.value };
@@ -1166,16 +1235,66 @@ export default function App() {
     await loadAll();
   }
 
-  async function handleReactPost(post, field) {
-    const nextVal = (post[field] || 0) + 1;
-    const { error } = await supabase
-      .from('activity_posts')
-      .update({ [field]: nextVal })
-      .eq('id', post.id);
-    if (error) {
-      setPostFeedback(`No se pudo reaccionar: ${error.message}`);
+  async function handleReactPost(post, reactionType) {
+    setPostFeedback('');
+    if (!sessionUser) {
+      setPostFeedback('Inicia sesión en Mi carta para reaccionar.');
       return;
     }
+
+    const existing = reactions.find(
+      (r) => r.post_id === post.id && r.user_id === sessionUser.id
+    );
+
+    setBusyActionId(`react-${post.id}`);
+    if (existing && existing.reaction_type === reactionType) {
+      const { error } = await supabase
+        .from('activity_reactions')
+        .delete()
+        .eq('id', existing.id);
+      if (error) {
+        setBusyActionId('');
+        setPostFeedback(`No se pudo quitar la reacción: ${error.message}`);
+        return;
+      }
+    } else if (existing) {
+      const { error } = await supabase
+        .from('activity_reactions')
+        .update({ reaction_type: reactionType })
+        .eq('id', existing.id);
+      if (error) {
+        setBusyActionId('');
+        setPostFeedback(`No se pudo cambiar la reacción: ${error.message}`);
+        return;
+      }
+    } else {
+      const { error } = await supabase.from('activity_reactions').insert([
+        {
+          post_id: post.id,
+          user_id: sessionUser.id,
+          reaction_type: reactionType,
+        },
+      ]);
+      if (error) {
+        setBusyActionId('');
+        setPostFeedback(`No se pudo reaccionar: ${error.message}`);
+        return;
+      }
+    }
+
+    const { data: postReactions } = await supabase
+      .from('activity_reactions')
+      .select('reaction_type')
+      .eq('post_id', post.id);
+
+    const counts = {
+      going_count: (postReactions || []).filter((r) => r.reaction_type === 'going').length,
+      interested_count: (postReactions || []).filter((r) => r.reaction_type === 'interested').length,
+      kudos_count: (postReactions || []).filter((r) => r.reaction_type === 'kudos').length,
+    };
+
+    await supabase.from('activity_posts').update(counts).eq('id', post.id);
+    setBusyActionId('');
     await loadAll();
   }
 
@@ -1636,6 +1755,13 @@ export default function App() {
 
             {filteredPosts.map((post) => {
               const isEditingThisPost = editingPostId === post.id;
+              const myReaction = sessionUser
+                ? reactions.find(
+                    (r) => r.post_id === post.id && r.user_id === sessionUser.id
+                  )?.reaction_type || ''
+                : '';
+              const isReactingThis = busyActionId === `react-${post.id}`;
+
               return (
                 <article
                   key={post.id}
@@ -1712,22 +1838,37 @@ export default function App() {
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleReactPost(post, 'going_count')}
-                        className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
+                        disabled={isReactingThis}
+                        onClick={() => handleReactPost(post, 'going')}
+                        className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                          myReaction === 'going'
+                            ? 'bg-[#161513] text-[#f3d18a] ring-2 ring-[#c6a769]'
+                            : 'bg-[#161513]/85 text-[#f7f2e7]'
+                        }`}
                       >
                         Voy · {post.going_count || 0}
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleReactPost(post, 'interested_count')}
-                        className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-bold"
+                        disabled={isReactingThis}
+                        onClick={() => handleReactPost(post, 'interested')}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                          myReaction === 'interested'
+                            ? 'border-[#161513] bg-[#efe7d6] text-[#161513] ring-2 ring-[#c6a769]'
+                            : 'border-[#161513]/20 bg-white text-[#161513]'
+                        }`}
                       >
                         Interesa · {post.interested_count || 0}
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleReactPost(post, 'kudos_count')}
-                        className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-bold"
+                        disabled={isReactingThis}
+                        onClick={() => handleReactPost(post, 'kudos')}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                          myReaction === 'kudos'
+                            ? 'border-[#161513] bg-[#efe7d6] text-[#161513] ring-2 ring-[#c6a769]'
+                            : 'border-[#161513]/20 bg-white text-[#161513]'
+                        }`}
                       >
                         Apoyo · {post.kudos_count || 0}
                       </button>
@@ -2188,7 +2329,7 @@ export default function App() {
                       }`}
                     >
                       {isAdmin
-                        ? 'Administrador General activo.'
+                        ? 'Administrador activo.'
                         : myProfile?.approval_status === 'approved'
                         ? 'Perfil aprobado y visible en Comunidad.'
                         : uiCopy.pendingBannerText}
@@ -2431,6 +2572,51 @@ export default function App() {
                 <p className="text-[10px] text-[#6f6758]">
                   {adminAnalytics.acceptedRequests} aceptados
                 </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 rounded-2xl border border-[#e0d4bc] bg-white p-3.5">
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#8d7443]">
+                Administradores del club
+              </h3>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="email"
+                  value={newAdminEmail}
+                  onChange={(e) => setNewAdminEmail(e.target.value)}
+                  placeholder="Correo del socio a hacer admin..."
+                  className="flex-1 rounded-xl border border-[#d6c7aa] bg-[#fbf8f1] px-3 py-2 text-sm"
+                />
+                <button
+                  type="button"
+                  disabled={busyActionId === `grant-${newAdminEmail.trim().toLowerCase()}`}
+                  onClick={() => handleGrantAdmin(newAdminEmail)}
+                  className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f3d18a]"
+                >
+                  Hacer admin
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {adminEmails.map((email) => {
+                  const isPrimary = email === ADMIN_EMAIL.toLowerCase();
+                  return (
+                    <span
+                      key={email}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#d6c7aa] bg-[#fbf8f1] px-3 py-1 text-xs font-bold"
+                    >
+                      <span>{email}</span>
+                      {!isPrimary && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeAdmin(email)}
+                          className="text-rose-700 hover:underline"
+                        >
+                          Quitar
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
               </div>
             </div>
 
