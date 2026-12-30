@@ -66,12 +66,16 @@ const ROLES = ['Atleta', 'Coach', 'Gimnasio / Dojo'];
 const SKILL_LEVELS = ['Principiante', 'Intermedio', 'Avanzado', 'Competidor', 'Profesional'];
 const ACTIVITY_TYPES = ['Open Mat', 'Entrenar juntos', 'Interclub', 'Seminario', 'Aviso de gym'];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Declinada'];
+const CARD_MODES = ['Competidor', 'Compañero de entreno', 'Coach / Esquina'];
 const ADMIN_EMAIL = 'octaviohernandezmedina@gmail.com';
 const PENDING_BIO_DEFAULT = 'Pendiente de validación por administrador.';
 const DEFAULT_RECORD = '0 - 0 - 0';
 const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
 const THEME_STORAGE_KEY = 'combatcv_ui_theme_v1';
 const COOKIE_STORAGE_KEY = 'combatcv_cookie_prefs_v1';
+const CARD_MODES_STORAGE_KEY = 'combatcv_card_modes_v1';
+const POST_DRAFT_STORAGE_KEY = 'combatcv_post_draft_v1';
+const PROFILE_DRAFT_STORAGE_KEY = 'combatcv_profile_draft_v1';
 
 const DEFAULT_UI_COPY = {
   brandName: 'CombatCV',
@@ -137,6 +141,33 @@ function loadCookiePrefs() {
     return { ...DEFAULT_COOKIE_PREFS, ...JSON.parse(raw), essential: true };
   } catch {
     return DEFAULT_COOKIE_PREFS;
+  }
+}
+
+function loadCardModes() {
+  try {
+    const raw = localStorage.getItem(CARD_MODES_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadPostDraft() {
+  try {
+    const raw = localStorage.getItem(POST_DRAFT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadProfileDraft() {
+  try {
+    const raw = localStorage.getItem(PROFILE_DRAFT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -268,6 +299,7 @@ function CdmxLeafletMap({ isActive, profiles, selectedBorough, onSelectProfile }
         }
         setMapStatus('ready');
         setTimeout(() => mapInstanceRef.current?.invalidateSize(), 120);
+        setTimeout(() => mapInstanceRef.current?.invalidateSize(), 400);
       })
       .catch(() => !cancelled && setMapStatus('error'));
     return () => { cancelled = true; };
@@ -340,7 +372,20 @@ function AvatarBadge({ profile, size = 'md' }) {
   return <div className={`${dims} flex shrink-0 items-center justify-center ${radius} border-2 border-[#c6a769] bg-[#161513] font-black text-[#f7f3ea]`}>{initials}</div>;
 }
 
-function CombatPosterCard({ profile, requestsCount = 0, postsCount = 0, canManage = false, isMine = false, onSparrow, onShare, onEdit, onDelete, copiedId }) {
+function CombatPosterCard({
+  profile,
+  requestsCount = 0,
+  postsCount = 0,
+  canManage = false,
+  isMine = false,
+  cardMode = 'Competidor',
+  onChangeMode,
+  onSparrow,
+  onShare,
+  onEdit,
+  onDelete,
+  copiedId,
+}) {
   const levelCode = getLevelNumber(profile.skill_level);
   const levelLabel = isClubProfile(profile) ? 'Club / Dojo' : getMedalLabel(profile.skill_level);
   const codeTag = `${isClubProfile(profile) ? 'CLUB' : 'COMBAT'}-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
@@ -351,8 +396,31 @@ function CombatPosterCard({ profile, requestsCount = 0, postsCount = 0, canManag
     <article className="mx-auto w-full max-w-md rounded-3xl border border-[#dfd2b8] bg-[#f7f2e7] p-4 text-[#161513] shadow-xl">
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-full bg-[#161513] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#f7f2e7]">{levelLabel}</span>
-        {isMine && <span className="rounded-full border border-[#161513]/20 bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase">Tú</span>}
+        <div className="flex items-center gap-1.5">
+          {!isClubProfile(profile) && (
+            <span className="rounded-full border border-[#c6a769] bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-[#8d7443]">{cardMode}</span>
+          )}
+          {isMine && <span className="rounded-full border border-[#161513]/20 bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase">Tú</span>}
+        </div>
       </div>
+
+      {!isClubProfile(profile) && onChangeMode && (
+        <div className="mt-2.5 flex flex-wrap gap-1 rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-1">
+          {CARD_MODES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => onChangeMode(profile.id, m)}
+              className={`flex-1 rounded-xl px-2 py-1 text-[10px] font-extrabold ${
+                cardMode === m ? 'bg-[#161513] text-[#f3d18a]' : 'text-[#6f6758]'
+              }`}
+            >
+              {m === 'Compañero de entreno' ? 'Entreno' : m === 'Coach / Esquina' ? 'Coach' : 'Competidor'}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="relative mt-3 aspect-[4/5] w-full overflow-hidden rounded-2xl border border-[#d6c7aa] bg-[#1e1d1a]">
         {profile.photo_url ? (
           <img src={profile.photo_url} alt={profile.full_name} className="h-full w-full object-cover object-top grayscale contrast-125" />
@@ -451,6 +519,7 @@ export default function App() {
   const [copySavedNotice, setCopySavedNotice] = useState('');
   const [uiTheme, setUiTheme] = useState(loadSavedTheme);
   const [themeSavedNotice, setThemeSavedNotice] = useState('');
+  const [cardModes, setCardModes] = useState(loadCardModes);
 
   const [legalModal, setLegalModal] = useState('');
   const [cookiePrefs, setCookiePrefs] = useState(loadCookiePrefs);
@@ -476,6 +545,7 @@ export default function App() {
   const [postType, setPostType] = useState(ACTIVITY_TYPES[0]);
   const [postZone, setPostZone] = useState('Cuauhtémoc');
   const [postContent, setPostContent] = useState('');
+  const [draftNotice, setDraftNotice] = useState('');
   const [posting, setPosting] = useState(false);
   const [postFeedback, setPostFeedback] = useState('');
   const [editingPostId, setEditingPostId] = useState('');
@@ -534,6 +604,59 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const postDraft = loadPostDraft();
+    if (postDraft && (postDraft.content || postDraft.club || postDraft.date)) {
+      setPostClub(postDraft.club || '');
+      setPostDate(postDraft.date || '');
+      setPostDiscipline(postDraft.discipline || DISCIPLINES[0]);
+      setPostType(postDraft.type || ACTIVITY_TYPES[0]);
+      setPostZone(postDraft.zone || 'Cuauhtémoc');
+      setPostContent(postDraft.content || '');
+      setDraftNotice('Borrador de convocatoria recuperado.');
+    }
+    const profileDraft = loadProfileDraft();
+    if (profileDraft && (profileDraft.fullName || profileDraft.bio || profileDraft.gymName)) {
+      setFullName(profileDraft.fullName || '');
+      setRole(profileDraft.role || ROLES[0]);
+      setRegisterAccountType(profileDraft.registerAccountType || 'user');
+      setSkillLevel(profileDraft.skillLevel || SKILL_LEVELS[0]);
+      setPrimaryDiscipline(profileDraft.primaryDiscipline || DISCIPLINES[0]);
+      setFightRecord(profileDraft.fightRecord || DEFAULT_RECORD);
+      setWeightClass(profileDraft.weightClass || '');
+      setGymName(profileDraft.gymName || '');
+      setBorough(profileDraft.borough || 'Cuauhtémoc');
+      setBio(profileDraft.bio || '');
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (!postClub && !postDate && !postContent) {
+        localStorage.removeItem(POST_DRAFT_STORAGE_KEY);
+      } else {
+        localStorage.setItem(
+          POST_DRAFT_STORAGE_KEY,
+          JSON.stringify({ club: postClub, date: postDate, discipline: postDiscipline, type: postType, zone: postZone, content: postContent })
+        );
+      }
+    } catch {}
+  }, [postClub, postDate, postDiscipline, postType, postZone, postContent]);
+
+  useEffect(() => {
+    try {
+      if (editingId) return;
+      if (!fullName && !bio && !gymName && !weightClass) {
+        localStorage.removeItem(PROFILE_DRAFT_STORAGE_KEY);
+      } else {
+        localStorage.setItem(
+          PROFILE_DRAFT_STORAGE_KEY,
+          JSON.stringify({ fullName, role, registerAccountType, skillLevel, primaryDiscipline, fightRecord, weightClass, gymName, borough, bio })
+        );
+      }
+    } catch {}
+  }, [editingId, fullName, role, registerAccountType, skillLevel, primaryDiscipline, fightRecord, weightClass, gymName, borough, bio]);
+
+  useEffect(() => {
     const forcePaint = () => {
       document.documentElement.style.backgroundColor = uiTheme.bgColor;
       document.body.style.backgroundColor = uiTheme.bgColor;
@@ -577,6 +700,14 @@ export default function App() {
     if (profile.user_id && profile.user_id === sessionUser.id) return true;
     if (myEmail && (profile.email || '').trim().toLowerCase() === myEmail) return true;
     return false;
+  }
+
+  function handleChangeCardMode(profileId, mode) {
+    const next = { ...cardModes, [profileId]: mode };
+    setCardModes(next);
+    try {
+      localStorage.setItem(CARD_MODES_STORAGE_KEY, JSON.stringify(next));
+    } catch {}
   }
 
   const availableTargets = useMemo(
@@ -660,9 +791,7 @@ export default function App() {
     setCookiePrefs(clean);
     try {
       localStorage.setItem(COOKIE_STORAGE_KEY, JSON.stringify(clean));
-    } catch {
-      // Ignorar si el navegador bloquea almacenamiento local
-    }
+    } catch {}
     setLegalModal('');
   }
 
@@ -806,6 +935,7 @@ export default function App() {
     if (error) return setSaveError(error.message);
     setEditingId('');
     setPhotoFile(null);
+    try { localStorage.removeItem(PROFILE_DRAFT_STORAGE_KEY); } catch {}
     await loadAll();
     setActiveTab('Comunidad');
   }
@@ -834,6 +964,8 @@ export default function App() {
     setPostClub('');
     setPostDate('');
     setPostContent('');
+    setDraftNotice('');
+    try { localStorage.removeItem(POST_DRAFT_STORAGE_KEY); } catch {}
     setPostFeedback('Convocatoria publicada.');
     await loadAll();
   }
@@ -1022,7 +1154,10 @@ export default function App() {
           <div className="space-y-3">
             <section style={{ backgroundColor: uiTheme.surfaceColor }} className="space-y-2.5 rounded-2xl border border-[#e0d4bc] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-black uppercase">Convocar Open Mat o Entrenar juntos</h2>
+                <div>
+                  <h2 className="text-base font-black uppercase">Convocar Open Mat o Entrenar juntos</h2>
+                  {draftNotice && <p className="text-[11px] font-bold text-[#8d7443]">{draftNotice}</p>}
+                </div>
                 <select value={postFilterType} onChange={(e) => setPostFilterType(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-1.5 text-xs font-bold text-[#161513]">
                   <option value="Todas">Todas</option>
                   {ACTIVITY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -1300,6 +1435,8 @@ export default function App() {
                   postsCount={postsCountByProfile[myProfile.id] || 0}
                   canManage
                   isMine
+                  cardMode={cardModes[myProfile.id] || 'Competidor'}
+                  onChangeMode={handleChangeCardMode}
                   onSparrow={() => setActiveTab('Encuentros')}
                   onShare={async (p) => {
                     await navigator.clipboard?.writeText(getCardShareUrl(p.id));
@@ -1674,6 +1811,8 @@ export default function App() {
                 postsCount={postsCountByProfile[selectedProfile.id] || 0}
                 canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
                 isMine={isOwnProfile(selectedProfile)}
+                cardMode={cardModes[selectedProfile.id] || 'Competidor'}
+                onChangeMode={handleChangeCardMode}
                 onSparrow={(p) => { closeProfileModal(); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
                 onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
                 onEdit={handleStartEdit}
