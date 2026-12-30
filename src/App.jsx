@@ -487,9 +487,19 @@ export default function App() {
     return profiles.find((p) => (p.email || '').trim().toLowerCase() === email) || null;
   }, [profiles, sessionUser]);
 
+  const myEmail = (sessionUser?.email || '').trim().toLowerCase();
+
+  function isOwnProfile(profile) {
+    if (!sessionUser || !profile) return false;
+    if (myProfile && profile.id === myProfile.id) return true;
+    if (profile.user_id && profile.user_id === sessionUser.id) return true;
+    if (myEmail && (profile.email || '').trim().toLowerCase() === myEmail) return true;
+    return false;
+  }
+
   const availableTargets = useMemo(
-    () => profiles.filter((p) => p.approval_status === 'approved' && p.id !== myProfile?.id),
-    [profiles, myProfile]
+    () => profiles.filter((p) => p.approval_status === 'approved' && !isOwnProfile(p)),
+    [profiles, sessionUser, myProfile, myEmail]
   );
 
   const activeFont = FONT_OPTIONS.find((f) => f.id === uiTheme.fontId)?.css || FONT_OPTIONS[0].css;
@@ -599,7 +609,11 @@ export default function App() {
   }, [photoFile]);
 
   useEffect(() => {
-    if (availableTargets.length > 0 && !availableTargets.some((p) => p.id === targetProfileId)) {
+    if (availableTargets.length === 0) {
+      if (targetProfileId) setTargetProfileId('');
+      return;
+    }
+    if (!availableTargets.some((p) => p.id === targetProfileId)) {
       setTargetProfileId(availableTargets[0].id);
     }
   }, [availableTargets, targetProfileId]);
@@ -749,10 +763,16 @@ export default function App() {
   }
 
   function handleInviteFromPost(post) {
-    const host =
-      (post.profile_id && profiles.find((p) => p.id === post.profile_id)) ||
-      profiles.find((p) => p.approval_status === 'approved' && p.id !== myProfile?.id);
-    if (host) setTargetProfileId(host.id);
+    const host = post.profile_id ? profiles.find((p) => p.id === post.profile_id) : null;
+    if (host && isOwnProfile(host)) {
+      setPostFeedback('Esta convocatoria es tuya; no puedes invitarte a ti mismo.');
+      return;
+    }
+    if (host && host.approval_status === 'approved') {
+      setTargetProfileId(host.id);
+    } else if (availableTargets.length > 0) {
+      setTargetProfileId(availableTargets[0].id);
+    }
     setRequestDiscipline(post.discipline || DISCIPLINES[0]);
     setZoneNote(post.club_name || post.zone_note || '');
     setRequestMessage(`Técnica suave, 3 rounds (${post.activity_type}).`);
@@ -765,6 +785,7 @@ export default function App() {
     setRequestFeedback('');
     const target = availableTargets.find((p) => p.id === targetProfileId);
     if (!sessionUser || !target) return setRequestError('Selecciona otro socio.');
+    if (isOwnProfile(target)) return setRequestError('No puedes enviarte una invitación a ti mismo.');
     const { error } = await supabase.from('sparring_requests').insert([
       {
         requester_user_id: sessionUser.id,
@@ -896,6 +917,8 @@ export default function App() {
             {filteredPosts.map((post) => {
               const myReaction = sessionUser ? reactions.find((r) => r.post_id === post.id && r.user_id === sessionUser.id)?.reaction_type || '' : '';
               const canManagePost = Boolean(sessionUser && (isAdmin || (myProfile && post.profile_id === myProfile.id)));
+              const postHost = post.profile_id ? profiles.find((p) => p.id === post.profile_id) : null;
+              const isOwnPost = Boolean(postHost && isOwnProfile(postHost));
               return (
                 <article key={post.id} style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-2xl border border-[#e0d4bc] p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -927,7 +950,9 @@ export default function App() {
                       <button type="button" disabled={busyActionId === `react-${post.id}`} onClick={() => handleReactPost(post, 'kudos')} className={`rounded-full border px-3 py-1 text-xs font-bold text-[#161513] ${myReaction === 'kudos' ? 'border-[#161513] bg-[#efe7d6] ring-2 ring-[#c6a769]' : 'bg-white'}`}>Apoyo · {post.kudos_count || 0}</button>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      <button type="button" onClick={() => handleInviteFromPost(post)} className="rounded-full border border-[#c6a769] bg-white px-3 py-1 text-xs font-extrabold text-[#161513]">Invitar club</button>
+                      {!isOwnPost && availableTargets.length > 0 && (
+                        <button type="button" onClick={() => handleInviteFromPost(post)} className="rounded-full border border-[#c6a769] bg-white px-3 py-1 text-xs font-extrabold text-[#161513]">Invitar club</button>
+                      )}
                       {canManagePost && (
                         <>
                           <button type="button" onClick={() => { setEditingPostId(post.id); setEditingPostClub(post.club_name || post.author_name || ''); setEditingPostDate(post.event_date || ''); setEditingPostContent(post.content || ''); }} className="rounded-full border bg-white px-2.5 py-1 text-xs font-bold text-[#161513]">Editar</button>
@@ -975,7 +1000,7 @@ export default function App() {
             ) : (
               <div className="space-y-2.5">
                 {filteredProfiles.map((p) => (
-                  <CommunityRowCard key={p.id} profile={p} requestsCount={requestsCountByProfile[p.id] || 0} postsCount={postsCountByProfile[p.id] || 0} isMine={Boolean(sessionUser && (p.user_id === sessionUser.id || (p.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase()))} onOpen={setSelectedProfile} />
+                  <CommunityRowCard key={p.id} profile={p} requestsCount={requestsCountByProfile[p.id] || 0} postsCount={postsCountByProfile[p.id] || 0} isMine={isOwnProfile(p)} onOpen={setSelectedProfile} />
                 ))}
               </div>
             )}
@@ -986,21 +1011,25 @@ export default function App() {
           <div className="space-y-4">
             <section style={{ backgroundColor: uiTheme.surfaceColor }} className="rounded-2xl border border-[#e0d4bc] p-4">
               <h2 className="text-base font-black uppercase">Invitar a entrenar juntos</h2>
-              <form onSubmit={handleSendRequest} className="mt-3 space-y-2.5">
-                <select value={targetProfileId} onChange={(e) => setTargetProfileId(e.target.value)} className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
-                  {availableTargets.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.borough || 'CDMX'})</option>)}
-                </select>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <select value={requestDiscipline} onChange={(e) => setRequestDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}</select>
-                  <input type="date" value={requestDate} onChange={(e) => setRequestDate(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-                  <input type="time" value={requestTime} onChange={(e) => setRequestTime(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-                </div>
-                <input type="text" value={zoneNote} onChange={(e) => setZoneNote(e.target.value)} placeholder="Gimnasio o zona" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-                <textarea rows={2} value={requestMessage} onChange={(e) => setRequestMessage(e.target.value)} placeholder="Mensaje" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-                {requestError && <p className="text-xs font-bold text-rose-700">{requestError}</p>}
-                {requestFeedback && <p className="text-xs font-bold text-emerald-700">{requestFeedback}</p>}
-                <button type="submit" className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">Enviar</button>
-              </form>
+              {availableTargets.length === 0 ? (
+                <p className="mt-2.5 text-xs opacity-75">No hay otros socios aprobados disponibles para invitar.</p>
+              ) : (
+                <form onSubmit={handleSendRequest} className="mt-3 space-y-2.5">
+                  <select value={targetProfileId} onChange={(e) => setTargetProfileId(e.target.value)} className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
+                    {availableTargets.map((p) => <option key={p.id} value={p.id}>{p.full_name} ({p.borough || 'CDMX'})</option>)}
+                  </select>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <select value={requestDiscipline} onChange={(e) => setRequestDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+                    <input type="date" value={requestDate} onChange={(e) => setRequestDate(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                    <input type="time" value={requestTime} onChange={(e) => setRequestTime(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                  </div>
+                  <input type="text" value={zoneNote} onChange={(e) => setZoneNote(e.target.value)} placeholder="Gimnasio o zona" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                  <textarea rows={2} value={requestMessage} onChange={(e) => setRequestMessage(e.target.value)} placeholder="Mensaje" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                  {requestError && <p className="text-xs font-bold text-rose-700">{requestError}</p>}
+                  {requestFeedback && <p className="text-xs font-bold text-emerald-700">{requestFeedback}</p>}
+                  <button type="submit" className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">Enviar</button>
+                </form>
+              )}
             </section>
 
             <section style={{ backgroundColor: uiTheme.surfaceColor }} className="space-y-2.5 rounded-2xl border border-[#e0d4bc] p-4">
@@ -1415,7 +1444,7 @@ export default function App() {
               requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
               postsCount={postsCountByProfile[selectedProfile.id] || 0}
               canManage={Boolean(sessionUser && (isAdmin || selectedProfile.user_id === sessionUser.id))}
-              isMine={Boolean(sessionUser && (selectedProfile.user_id === sessionUser.id || (selectedProfile.email || '').trim().toLowerCase() === (sessionUser.email || '').trim().toLowerCase()))}
+              isMine={isOwnProfile(selectedProfile)}
               onSparrow={(p) => { setSelectedProfile(null); setTargetProfileId(p.id); setActiveTab('Encuentros'); }}
               onShare={async (p) => { await navigator.clipboard?.writeText(getCardShareUrl(p.id)); setCopiedId(p.id); setTimeout(() => setCopiedId(''), 2000); }}
               onEdit={handleStartEdit}
