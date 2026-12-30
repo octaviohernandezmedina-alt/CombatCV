@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './lib/supabaseClient';
-import { NavIcon } from './components/AppIcons';
+import { BrandWordmark, ClubEmblem, SplashScreen } from './components/BrandSplash';
 
 const DISCIPLINES = [
   'Boxeo',
@@ -37,7 +37,7 @@ const DEFAULT_RECORD = '0 - 0 - 0';
 const COPY_STORAGE_KEY = 'combatcv_ui_copy_v1';
 
 const DEFAULT_UI_COPY = {
-  heroEyebrow: 'Red interclubes',
+  heroEyebrow: '🥋 Red interclubes',
   heroTitle: 'Open mats, entrenar juntos y cartas de combate en CDMX.',
   heroSubtitle:
     'Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.',
@@ -45,11 +45,11 @@ const DEFAULT_UI_COPY = {
 };
 
 const BASE_TABS = [
-  { id: 'Inicio', label: 'Inicio' },
-  { id: 'Tablero', label: 'Tablero' },
-  { id: 'Comunidad', label: 'Comunidad' },
-  { id: 'Encuentros', label: 'Encuentros' },
-  { id: 'Mi carta', label: 'Mi carta' },
+  { id: 'Inicio', label: 'Inicio', icon: '🏠' },
+  { id: 'Tablero', label: 'Tablero', icon: '🔥' },
+  { id: 'Comunidad', label: 'Comunidad', icon: '🥊' },
+  { id: 'Encuentros', label: 'Encuentros', icon: '🤝' },
+  { id: 'Mi carta', label: 'Mi carta', icon: '🪪' },
 ];
 
 function getMedalLabel(level) {
@@ -99,7 +99,7 @@ function AvatarBadge({ profile, size = 'md' }) {
   }
   return (
     <div
-      className={`${dims} flex shrink-0 items-center justify-center rounded-full border border-[#d6c29a] bg-[#f7f2e7] font-black text-[#161513]`}
+      className={`${dims} flex shrink-0 items-center justify-center rounded-full border border-[#d6c29a] bg-[#faf6ee] font-black text-[#161513]`}
     >
       {initials}
     </div>
@@ -128,24 +128,21 @@ function CombatPosterCard({
 
   return (
     <article className="mx-auto w-full max-w-md overflow-hidden rounded-[32px] border border-[#ebe2d1] bg-gradient-to-b from-[#ffffff] via-[#faf7f0] to-[#f2eadc] text-[#161513] shadow-[0_24px_60px_rgba(22,21,19,0.12)]">
-      {/* Cabecera difuminada estilo ficha clara */}
       <div className="relative overflow-hidden px-5 pt-5 pb-3">
-        <div className="pointer-events-none absolute -right-12 top-4 h-60 w-60 rounded-full bg-[#c6a769]/15 blur-2xl" />
-        <div className="pointer-events-none absolute left-1/2 top-24 flex -translate-x-1/2 items-center justify-center text-[116px] font-black tracking-tighter text-[#c6a769]/10 select-none">
+        <div className="pointer-events-none absolute -right-12 top-4 h-60 w-60 rounded-full bg-[#c6a769]/20 blur-2xl" />
+        <div className="pointer-events-none absolute left-1/2 top-24 flex -translate-x-1/2 items-center justify-center text-[116px] font-black tracking-tighter text-[#c6a769]/12 select-none">
           CC
         </div>
 
         <div className="relative z-10 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#d6c29a] bg-white/90 text-[10px] font-black text-[#9c7a38] shadow-sm">
-              CC
-            </span>
-            <span className="rounded-full border border-[#e6dcc8] bg-white/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#6f6758] backdrop-blur-sm">
-              {profile.primary_discipline || 'Combate'}
+            <ClubEmblem size="sm" />
+            <span className="rounded-full border border-[#e6dcc8] bg-white/85 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#6f6758] backdrop-blur-sm">
+              🥊 {profile.primary_discipline || 'Combate'}
             </span>
           </div>
-          <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-[10px] font-bold text-[#8d7443] shadow-sm">
-            {isMine ? 'Tu carta' : codeTag}
+          <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold text-[#8d7443] shadow-sm">
+            {isMine ? '⭐ Tu carta' : codeTag}
           </span>
         </div>
 
@@ -160,11 +157,10 @@ function CombatPosterCard({
               </p>
             )}
             <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#e2d4b7] bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#7d6027] shadow-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#b8924a]" />
-              <span>{isApproved ? 'Verificado' : `Medalla ${medal}`}</span>
+              <span>{isApproved ? '🏅 Verificado' : `🎖️ ${medal}`}</span>
             </div>
             <p className="mt-2 text-[11px] font-medium text-[#6f6758]">
-              {profile.role || 'Atleta'} · {profile.city_zone || 'CDMX'}
+              {profile.role || 'Atleta'} · 📍 {profile.city_zone || 'CDMX'}
             </p>
           </div>
 
@@ -185,22 +181,21 @@ function CombatPosterCard({
         </div>
       </div>
 
-      {/* 3 bloques separados estilo ficha limpia */}
       <div className="relative z-10 -mt-1 grid grid-cols-3 gap-2 px-4">
         <div className="rounded-2xl border border-white bg-white/90 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)] backdrop-blur-sm">
-          <p className="text-[10px] font-semibold text-[#7a7263]">Récord</p>
+          <p className="text-[10px] font-semibold text-[#7a7263]">🏆 Récord</p>
           <p className="mt-1 truncate text-sm font-black text-[#161513]">
             {recordText}
           </p>
         </div>
         <div className="rounded-2xl border border-white bg-white/90 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)] backdrop-blur-sm">
-          <p className="text-[10px] font-semibold text-[#7a7263]">Nivel</p>
+          <p className="text-[10px] font-semibold text-[#7a7263]">⚡ Nivel</p>
           <p className="mt-1 truncate text-sm font-black text-[#9c7a38]">
             {profile.skill_level || 'Base'}
           </p>
         </div>
         <div className="rounded-2xl border border-white bg-white/90 p-3 text-center shadow-[0_8px_22px_rgba(22,21,19,0.06)] backdrop-blur-sm">
-          <p className="text-[10px] font-semibold text-[#7a7263]">Entrenos</p>
+          <p className="text-[10px] font-semibold text-[#7a7263]">🤝 Entrenos</p>
           <p className="mt-1 text-sm font-black text-[#161513]">
             {requestsCount}
           </p>
@@ -208,7 +203,6 @@ function CombatPosterCard({
       </div>
 
       <div className="space-y-3 p-4 text-xs">
-        {/* Fila de actividad tipo "Now discussing" */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-white bg-white/90 px-3.5 py-2.5 shadow-[0_6px_18px_rgba(22,21,19,0.05)]">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="h-2 w-2 shrink-0 rounded-full bg-[#b8924a]" />
@@ -225,15 +219,14 @@ function CombatPosterCard({
           </div>
           {profile.schedule_note && (
             <span className="shrink-0 rounded-full bg-[#faf6ee] px-2.5 py-1 text-[10px] font-semibold text-[#8d7443]">
-              {profile.schedule_note}
+              🕒 {profile.schedule_note}
             </span>
           )}
         </div>
 
-        {/* Bloque ABOUT suave */}
         <div className="rounded-2xl border border-white bg-white/95 p-3.5 shadow-[0_6px_18px_rgba(22,21,19,0.05)]">
           <p className="text-[10px] font-black uppercase tracking-wider text-[#161513]">
-            About
+            📝 Acerca de
           </p>
           {!isApproved && (
             <p
@@ -255,7 +248,7 @@ function CombatPosterCard({
         <div className="grid grid-cols-2 gap-2 pt-0.5">
           {isMine ? (
             <div className="flex items-center justify-center rounded-full border border-[#e5dac4] bg-white/80 px-3 py-2.5 font-bold uppercase text-[#6f6758]">
-              Tu carta
+              🪪 Tu carta
             </div>
           ) : (
             <button
@@ -263,7 +256,7 @@ function CombatPosterCard({
               onClick={() => onSparrow(profile)}
               className="rounded-full bg-[#161513] px-3 py-2.5 font-bold uppercase text-[#f3d18a] shadow-sm"
             >
-              Entrenar juntos
+              🤝 Entrenar juntos
             </button>
           )}
           <button
@@ -271,7 +264,7 @@ function CombatPosterCard({
             onClick={() => onShare(profile)}
             className="rounded-full border border-[#e2d4b7] bg-white px-3 py-2.5 font-bold uppercase shadow-sm"
           >
-            {copiedId === profile.id ? 'Copiada' : 'Compartir'}
+            {copiedId === profile.id ? '✅ Copiada' : '🔗 Compartir'}
           </button>
         </div>
 
@@ -283,7 +276,7 @@ function CombatPosterCard({
                 onClick={() => onEdit(profile)}
                 className="rounded-full border border-[#e5dac4] bg-white/85 px-3 py-2 font-bold"
               >
-                Editar
+                ✏️ Editar
               </button>
             )}
             {onDelete && (
@@ -292,7 +285,7 @@ function CombatPosterCard({
                 onClick={() => onDelete(profile)}
                 className="rounded-full border border-rose-700/20 bg-rose-50/90 px-3 py-2 font-bold text-rose-700"
               >
-                Borrar
+                🗑️ Borrar
               </button>
             )}
           </div>
@@ -333,7 +326,7 @@ function CommunityRowCard({
             )}
           </div>
           <p className="truncate text-xs text-[#6f6758]">
-            {profile.primary_discipline} · {recordText} ·{' '}
+            🥊 {profile.primary_discipline} · {recordText} ·{' '}
             {profile.gym_name || profile.city_zone || 'CDMX'}
           </p>
         </div>
@@ -349,7 +342,7 @@ function CommunityRowCard({
           <p className="text-[10px] text-[#7a7263]">Entrenos</p>
         </div>
         <span className="rounded-full bg-[#faf6ee] px-2.5 py-1 text-[11px] font-bold text-[#8d7443]">
-          {medal}
+          🏅 {medal}
         </span>
       </div>
     </button>
@@ -357,6 +350,7 @@ function CommunityRowCard({
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState('Inicio');
   const [uiCopy, setUiCopy] = useState(loadSavedCopy);
   const [copySavedNotice, setCopySavedNotice] = useState('');
@@ -431,13 +425,18 @@ export default function App() {
   const [requestError, setRequestError] = useState('');
   const [paintTick, setPaintTick] = useState(0);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSplash(false), 1100);
+    return () => clearTimeout(timer);
+  }, []);
+
   const isAdmin =
     Boolean(sessionUser?.email) &&
     sessionUser.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
   const tabs = useMemo(() => {
     if (!isAdmin) return BASE_TABS;
-    return [...BASE_TABS, { id: 'Admin', label: 'Admin' }];
+    return [...BASE_TABS, { id: 'Admin', label: 'Admin', icon: '⚙️' }];
   }, [isAdmin]);
 
   const myProfile = useMemo(
@@ -489,15 +488,6 @@ export default function App() {
       (r) => (r.status || 'Pendiente') === 'Pendiente'
     ).length;
 
-    const disciplineMap = {};
-    for (const p of profiles) {
-      const key = p.primary_discipline || 'Sin disciplina';
-      disciplineMap[key] = (disciplineMap[key] || 0) + 1;
-    }
-    const topDisciplines = Object.entries(disciplineMap)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3);
-
     return {
       totalProfiles,
       approvedProfiles,
@@ -509,7 +499,6 @@ export default function App() {
       totalRequests,
       acceptedRequests,
       pendingRequests,
-      topDisciplines,
     };
   }, [profiles, posts, requests]);
 
@@ -517,10 +506,10 @@ export default function App() {
     e.preventDefault();
     try {
       localStorage.setItem(COPY_STORAGE_KEY, JSON.stringify(uiCopy));
-      setCopySavedNotice('Textos guardados.');
+      setCopySavedNotice('✅ Textos guardados.');
       setTimeout(() => setCopySavedNotice(''), 2500);
     } catch {
-      setCopySavedNotice('No se pudieron guardar los textos.');
+      setCopySavedNotice('⚠️ No se pudieron guardar los textos.');
     }
   }
 
@@ -531,7 +520,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    setCopySavedNotice('Textos restaurados.');
+    setCopySavedNotice('↩️ Textos restaurados.');
     setTimeout(() => setCopySavedNotice(''), 2500);
   }
 
@@ -1209,21 +1198,19 @@ export default function App() {
   return (
     <div
       data-paint={paintTick}
-      className="min-h-screen bg-[#f7f2e7] pb-24 text-[#161513] md:pb-10"
+      className="min-h-screen bg-gradient-to-b from-[#ffffff] via-[#faf6ee] to-[#f2eadc] pb-24 text-[#161513] md:pb-10"
     >
+      {showSplash && <SplashScreen onSkip={() => setShowSplash(false)} />}
+
       <header className="sticky top-0 z-30 border-b border-[#e5dac4] bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <button
             type="button"
             onClick={() => setActiveTab('Inicio')}
             className="flex shrink-0 items-center gap-2.5 text-left"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#c6a769] bg-[#faf6ee] text-xs font-black text-[#9c7a38]">
-              CC
-            </span>
-            <span className="text-sm font-black tracking-[0.12em]">
-              COMBAT<span className="text-[#b8924a]">CV</span>
-            </span>
+            <ClubEmblem size="sm" />
+            <BrandWordmark size="sm" />
           </button>
 
           <nav className="hidden items-center gap-1 md:flex">
@@ -1240,7 +1227,7 @@ export default function App() {
                       : 'text-[#6f6758] hover:bg-[#faf6ee] hover:text-[#161513]'
                   }`}
                 >
-                  <NavIcon name={tab.id} className="h-3.5 w-3.5" />
+                  <span>{tab.icon}</span>
                   <span>{tab.label}</span>
                   {badge > 0 && (
                     <span className="rounded-full bg-[#161513] px-1.5 py-0.5 text-[10px] font-bold text-[#f3d18a]">
@@ -1253,7 +1240,7 @@ export default function App() {
           </nav>
 
           <span className="shrink-0 rounded-full border border-[#e5dac4] bg-[#faf6ee] px-2.5 py-1 text-[11px] font-semibold text-[#6f6758]">
-            {visibleCommunityProfiles.length} socios
+            🪪 {visibleCommunityProfiles.length}
           </span>
         </div>
       </header>
@@ -1262,7 +1249,7 @@ export default function App() {
         {sessionUser && pendingReceivedCount > 0 && activeTab !== 'Encuentros' && (
           <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#e5dac4] bg-white px-4 py-2.5 text-xs">
             <span className="font-semibold">
-              {uiCopy.pendingBannerText} ({pendingReceivedCount})
+              🔔 {uiCopy.pendingBannerText} ({pendingReceivedCount})
             </span>
             <button
               type="button"
@@ -1278,7 +1265,7 @@ export default function App() {
         )}
 
         {activeTab === 'Inicio' && (
-          <section className="rounded-2xl border border-[#e5dac4] bg-white p-6 sm:p-8">
+          <section className="rounded-3xl border border-[#e5dac4] bg-gradient-to-b from-white via-[#faf6ee] to-[#f2eadc] p-6 sm:p-8">
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9c7a38]">
               {uiCopy.heroEyebrow}
             </p>
@@ -1292,26 +1279,23 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('Tablero')}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
+                className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
               >
-                <NavIcon name="Tablero" className="h-3.5 w-3.5" />
-                <span>Ver tablero</span>
+                🔥 Ver tablero
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('Comunidad')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-4 py-2 text-xs font-bold"
+                className="rounded-lg border border-[#e5dac4] bg-white px-4 py-2 text-xs font-bold"
               >
-                <NavIcon name="Comunidad" className="h-3.5 w-3.5" />
-                <span>Comunidad</span>
+                🥊 Comunidad
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('Mi carta')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5dac4] bg-white px-4 py-2 text-xs font-bold"
+                className="rounded-lg border border-[#d6c29a] bg-[#faf6ee] px-4 py-2 text-xs font-bold text-[#7d6027]"
               >
-                <NavIcon name="Mi carta" className="h-3.5 w-3.5" />
-                <span>{sessionUser ? 'Mi carta' : 'Iniciar sesión'}</span>
+                {sessionUser ? '🪪 Mi carta' : '🔑 Iniciar sesión'}
               </button>
             </div>
           </section>
@@ -1323,7 +1307,7 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#9c7a38]">
-                    Convocatorias
+                    🔥 Convocatorias
                   </p>
                   <h2 className="text-lg font-black">Open Mat y entrenamientos</h2>
                 </div>
@@ -1422,7 +1406,7 @@ export default function App() {
                   disabled={posting}
                   className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                 >
-                  {posting ? 'Publicando...' : 'Publicar convocatoria'}
+                  {posting ? '⏳ Publicando...' : '📢 Publicar convocatoria'}
                 </button>
               </form>
             </section>
@@ -1455,21 +1439,21 @@ export default function App() {
                         onClick={() => handleReactPost(post, 'going_count')}
                         className="rounded-lg bg-[#161513] px-3 py-1 font-semibold text-[#f3d18a]"
                       >
-                        Voy ({post.going_count || 0})
+                        🙋 Voy ({post.going_count || 0})
                       </button>
                       <button
                         type="button"
                         onClick={() => handleReactPost(post, 'interested_count')}
                         className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1 font-semibold"
                       >
-                        Interesa ({post.interested_count || 0})
+                        👀 Interesa ({post.interested_count || 0})
                       </button>
                       <button
                         type="button"
                         onClick={() => handleReactPost(post, 'kudos_count')}
                         className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1 font-semibold"
                       >
-                        Apoyo ({post.kudos_count || 0})
+                        👏 Apoyo ({post.kudos_count || 0})
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1478,7 +1462,7 @@ export default function App() {
                         onClick={() => handleInviteFromPost(post)}
                         className="rounded-lg border border-[#d6c29a] bg-white px-3 py-1 font-semibold text-[#7d6027]"
                       >
-                        Invitar club
+                        🤝 Invitar club
                       </button>
                       {isAdmin && (
                         <button
@@ -1486,7 +1470,7 @@ export default function App() {
                           onClick={() => handleDeletePost(post)}
                           className="font-semibold text-rose-700"
                         >
-                          Borrar
+                          🗑️ Borrar
                         </button>
                       )}
                     </div>
@@ -1503,7 +1487,7 @@ export default function App() {
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#9c7a38]">
                 Directorio
               </p>
-              <h2 className="text-lg font-black">Comunidad</h2>
+              <h2 className="text-lg font-black">🥊 Comunidad</h2>
               <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
                 <input
                   type="text"
@@ -1564,7 +1548,7 @@ export default function App() {
         {activeTab === 'Encuentros' && (
           <div className="space-y-4">
             <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
-              <h2 className="text-lg font-black">Invitar a entrenar juntos</h2>
+              <h2 className="text-lg font-black">🤝 Invitar a entrenar juntos</h2>
               {!sessionUser ? (
                 <p className="mt-2 text-sm text-[#6f6758]">
                   Inicia sesión en <strong>Mi carta</strong> para enviar invitaciones.
@@ -1635,7 +1619,7 @@ export default function App() {
                     disabled={sendingRequest}
                     className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                   >
-                    {sendingRequest ? 'Enviando...' : 'Enviar invitación'}
+                    {sendingRequest ? '⏳ Enviando...' : '✉️ Enviar invitación'}
                   </button>
                 </form>
               )}
@@ -1653,7 +1637,7 @@ export default function App() {
                         : 'bg-[#faf6ee] text-[#6f6758]'
                     }`}
                   >
-                    Recibidas ({receivedRequests.length})
+                    📥 Recibidas ({receivedRequests.length})
                   </button>
                   <button
                     type="button"
@@ -1664,7 +1648,7 @@ export default function App() {
                         : 'bg-[#faf6ee] text-[#6f6758]'
                     }`}
                   >
-                    Enviadas ({sentRequests.length})
+                    📤 Enviadas ({sentRequests.length})
                   </button>
                 </div>
                 <select
@@ -1713,7 +1697,7 @@ export default function App() {
                             onClick={() => handleUpdateRequestStatus(req.id, 'Aceptada')}
                             className="rounded-lg bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
                           >
-                            Aceptar
+                            ✅ Aceptar
                           </button>
                           <button
                             type="button"
@@ -1721,7 +1705,7 @@ export default function App() {
                             onClick={() => handleUpdateRequestStatus(req.id, 'Declinada')}
                             className="rounded-lg border border-[#e5dac4] bg-white px-3 py-1.5 text-xs font-semibold"
                           >
-                            Declinar
+                            ✖️ Declinar
                           </button>
                         </div>
                       )}
@@ -1748,7 +1732,7 @@ export default function App() {
                           : 'bg-[#faf6ee] text-[#6f6758]'
                       }`}
                     >
-                      Entrar
+                      🔑 Entrar
                     </button>
                     <button
                       type="button"
@@ -1759,7 +1743,7 @@ export default function App() {
                           : 'bg-[#faf6ee] text-[#6f6758]'
                       }`}
                     >
-                      Registrarse
+                      ✨ Registrarse
                     </button>
                   </div>
                   <form onSubmit={handleAuthSubmit} className="space-y-2.5">
@@ -1783,10 +1767,10 @@ export default function App() {
                       className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                     >
                       {authBusy
-                        ? 'Procesando...'
+                        ? '⏳ Procesando...'
                         : authMode === 'register'
-                        ? 'Crear cuenta'
-                        : 'Entrar'}
+                        ? '✨ Crear cuenta'
+                        : '🔑 Entrar'}
                     </button>
                   </form>
                   {authError && (
@@ -1804,10 +1788,10 @@ export default function App() {
                     <p className="text-sm font-bold">{sessionUser.email}</p>
                     <p className="text-xs text-[#6f6758]">
                       {isAdmin
-                        ? 'Administrador General activo'
+                        ? '👑 Administrador General activo'
                         : myProfile?.approval_status === 'approved'
-                        ? 'Perfil aprobado'
-                        : PENDING_BIO_DEFAULT}
+                        ? '🏅 Perfil aprobado'
+                        : `⏳ ${PENDING_BIO_DEFAULT}`}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -1817,7 +1801,7 @@ export default function App() {
                         onClick={() => handleStartEdit(myProfile)}
                         className="rounded-lg bg-[#161513] px-3.5 py-2 text-xs font-bold text-[#f3d18a]"
                       >
-                        Editar
+                        ✏️ Editar
                       </button>
                     )}
                     <button
@@ -1825,7 +1809,7 @@ export default function App() {
                       onClick={handleSignOut}
                       className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3.5 py-2 text-xs font-semibold"
                     >
-                      Salir
+                      🚪 Salir
                     </button>
                   </div>
                 </div>
@@ -1836,7 +1820,7 @@ export default function App() {
               <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
                 <section className="rounded-2xl border border-[#e5dac4] bg-white p-5">
                   <h2 className="text-base font-black">
-                    {editingId ? 'Editar carta' : 'Completar mi carta'}
+                    {editingId ? '✏️ Editar carta' : '🪪 Completar mi carta'}
                   </h2>
                   <form onSubmit={handleSaveProfile} className="mt-3 space-y-2.5">
                     <div className="grid gap-2.5 sm:grid-cols-3">
@@ -1972,12 +1956,12 @@ export default function App() {
                       className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                     >
                       {uploadingPhoto
-                        ? 'Subiendo foto...'
+                        ? '⏳ Subiendo foto...'
                         : saving
-                        ? 'Guardando...'
+                        ? '⏳ Guardando...'
                         : editingId
-                        ? 'Actualizar carta'
-                        : 'Guardar carta'}
+                        ? '💾 Actualizar carta'
+                        : '💾 Guardar carta'}
                     </button>
                   </form>
                 </section>
@@ -2000,7 +1984,7 @@ export default function App() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9c7a38]">
-                  Administración
+                  ⚙️ Administración
                 </p>
                 <h1 className="text-2xl font-black">Panel de control</h1>
                 <p className="text-xs text-[#6f6758]">
@@ -2012,34 +1996,34 @@ export default function App() {
                 onClick={loadAll}
                 className="rounded-lg border border-[#e5dac4] bg-white px-3.5 py-2 text-xs font-semibold"
               >
-                Actualizar
+                🔄 Actualizar
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
-                <p className="text-[11px] text-[#7a7263]">Cartas</p>
+                <p className="text-[11px] text-[#7a7263]">🪪 Cartas</p>
                 <p className="mt-1 text-2xl font-black">{adminAnalytics.totalProfiles}</p>
                 <p className="text-[11px] text-[#6f6758]">
                   {adminAnalytics.approvedProfiles} aprobadas
                 </p>
               </div>
               <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
-                <p className="text-[11px] text-[#7a7263]">Con foto</p>
+                <p className="text-[11px] text-[#7a7263]">📸 Con foto</p>
                 <p className="mt-1 text-2xl font-black">{adminAnalytics.photoAdoptionPct}%</p>
                 <p className="text-[11px] text-[#6f6758]">
                   {adminAnalytics.withPhotoCount} registros
                 </p>
               </div>
               <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
-                <p className="text-[11px] text-[#7a7263]">Tablero</p>
+                <p className="text-[11px] text-[#7a7263]">🔥 Tablero</p>
                 <p className="mt-1 text-2xl font-black">{adminAnalytics.totalPosts}</p>
                 <p className="text-[11px] text-[#6f6758]">
                   {adminAnalytics.totalReactions} reacciones
                 </p>
               </div>
               <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
-                <p className="text-[11px] text-[#7a7263]">Entrenos</p>
+                <p className="text-[11px] text-[#7a7263]">🤝 Entrenos</p>
                 <p className="mt-1 text-2xl font-black">{adminAnalytics.totalRequests}</p>
                 <p className="text-[11px] text-[#6f6758]">
                   {adminAnalytics.acceptedRequests} aceptados
@@ -2052,7 +2036,7 @@ export default function App() {
               className="space-y-2.5 rounded-2xl border border-[#e5dac4] bg-white p-5"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-black">Textos de portada</h2>
+                <h2 className="text-sm font-black">✏️ Textos de portada</h2>
                 {copySavedNotice && (
                   <span className="text-xs font-semibold text-[#8d7443]">
                     {copySavedNotice}
@@ -2105,14 +2089,14 @@ export default function App() {
                   type="submit"
                   className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
                 >
-                  Guardar textos
+                  💾 Guardar textos
                 </button>
                 <button
                   type="button"
                   onClick={handleResetUiCopy}
                   className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs font-semibold"
                 >
-                  Restaurar
+                  ↩️ Restaurar
                 </button>
               </div>
             </form>
@@ -2179,7 +2163,7 @@ export default function App() {
                               onClick={() => handleSetApproval(p.id, 'approved')}
                               className="rounded-lg bg-emerald-700 px-3 py-1 text-xs font-bold text-white"
                             >
-                              Aprobar
+                              ✅ Aprobar
                             </button>
                             <button
                               type="button"
@@ -2187,7 +2171,7 @@ export default function App() {
                               onClick={() => handleSetApproval(p.id, 'rejected')}
                               className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1 text-xs font-semibold"
                             >
-                              Rechazar
+                              ✖️ Rechazar
                             </button>
                           </>
                         )}
@@ -2197,7 +2181,7 @@ export default function App() {
                           onClick={() => handleStartEdit(p)}
                           className="rounded-lg border border-[#e5dac4] bg-white px-3 py-1 text-xs font-semibold"
                         >
-                          Ver / Editar
+                          ✏️ Editar
                         </button>
                         <button
                           type="button"
@@ -2205,7 +2189,7 @@ export default function App() {
                           onClick={() => handleDeleteProfile(p)}
                           className="rounded-lg border border-rose-700/25 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700"
                         >
-                          Eliminar
+                          🗑️ Eliminar
                         </button>
                       </div>
                     </div>
@@ -2232,7 +2216,7 @@ export default function App() {
                 onClick={closeModal}
                 className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold text-[#f3d18a]"
               >
-                Cerrar
+                ✕ Cerrar
               </button>
             </div>
             <CombatPosterCard
@@ -2265,7 +2249,7 @@ export default function App() {
                   : 'text-[#6f6758]'
               }`}
             >
-              <NavIcon name={tab.id} className="h-4 w-4" />
+              <span className="text-sm leading-none">{tab.icon}</span>
               <span className="mt-0.5 truncate">{tab.label}</span>
               {badge > 0 && (
                 <span className="absolute right-1.5 top-1 rounded-full bg-[#161513] px-1 text-[9px] font-bold text-[#f3d18a]">
