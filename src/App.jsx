@@ -23,10 +23,10 @@ const SKILL_LEVELS = [
   'Profesional',
 ];
 const ACTIVITY_TYPES = [
-  'Sparring',
-  'Sesión técnica',
-  'Acondicionamiento',
-  'Logro / competencia',
+  'Open Mat',
+  'Sparring abierto',
+  'Interclub',
+  'Seminario',
   'Aviso de gym',
 ];
 const REQUEST_STATUSES = ['Pendiente', 'Aceptada', 'Rechazada'];
@@ -153,7 +153,7 @@ function CombatPosterCard({
           <div>
             <p className="text-3xl font-black leading-none">{postsCount}</p>
             <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/85">
-              Entrenamientos
+              Convocatorias
             </p>
           </div>
           <span className="rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">
@@ -301,7 +301,7 @@ function CommunityRowCard({
       </div>
 
       <div className="mt-3 grid grid-cols-3 rounded-xl bg-[#161513] px-2 py-2 text-center text-[11px] font-bold text-[#f7f2e7]">
-        <span className="truncate">{postsCount} ent.</span>
+        <span className="truncate">{postsCount} conv.</span>
         <span className="truncate border-x border-white/15">
           {requestsCount} spar.
         </span>
@@ -330,7 +330,11 @@ export default function App() {
   const [selectedProfile, setSelectedProfile] = useState(null);
 
   const [posts, setPosts] = useState([]);
+  const [postFilterType, setPostFilterType] = useState('Todas');
   const [postAuthor, setPostAuthor] = useState('');
+  const [postClub, setPostClub] = useState('');
+  const [postDate, setPostDate] = useState('');
+  const [postLevelTag, setPostLevelTag] = useState('Todos los niveles');
   const [postDiscipline, setPostDiscipline] = useState(DISCIPLINES[0]);
   const [postType, setPostType] = useState(ACTIVITY_TYPES[0]);
   const [postZone, setPostZone] = useState('CDMX');
@@ -408,7 +412,7 @@ export default function App() {
         .order('created_at', { ascending: false }),
       supabase
         .from('activity_posts')
-        .select('id, author_name, author_role, profile_id, discipline, activity_type, zone_note, content, kudos_count, created_at')
+        .select('id, author_name, author_role, profile_id, discipline, activity_type, zone_note, content, kudos_count, club_name, event_date, level_tag, interested_count, going_count, created_at')
         .order('created_at', { ascending: false }),
       supabase
         .from('sparring_requests')
@@ -477,6 +481,11 @@ export default function App() {
         (sessionUser && p.user_id === sessionUser.id)
     );
   }, [profiles, isAdmin, sessionUser]);
+
+  const filteredPosts = useMemo(() => {
+    if (postFilterType === 'Todas') return posts;
+    return posts.filter((p) => p.activity_type === postFilterType);
+  }, [posts, postFilterType]);
 
   const adminFilteredProfiles = useMemo(() => {
     if (adminFilter === 'all') return profiles;
@@ -786,7 +795,7 @@ export default function App() {
     setPostFeedback('');
     const author = (postAuthor.trim() || myProfile?.full_name || sessionUser?.email || '').trim();
     if (!author || !postContent.trim()) {
-      setPostFeedback('Escribe tu actividad.');
+      setPostFeedback('Escribe tu nombre y los detalles de la convocatoria.');
       return;
     }
     setPosting(true);
@@ -795,7 +804,10 @@ export default function App() {
         author_name: author,
         author_role: myProfile?.role || 'Atleta',
         profile_id: myProfile?.id || null,
-        discipline: myProfile?.primary_discipline || postDiscipline,
+        club_name: (postClub.trim() || author).trim(),
+        event_date: postDate.trim(),
+        level_tag: postLevelTag,
+        discipline: postDiscipline,
         activity_type: postType,
         zone_note: (postZone.trim() || myProfile?.city_zone || 'CDMX').trim(),
         content: postContent.trim(),
@@ -806,21 +818,53 @@ export default function App() {
       setPostFeedback(error.message);
       return;
     }
+    setPostClub('');
+    setPostDate('');
     setPostContent('');
-    setPostFeedback('Actividad publicada.');
+    setPostFeedback('Convocatoria publicada en el tablero.');
     await loadAll();
   }
 
-  async function handleKudos(post) {
+  async function handleReactPost(post, field) {
+    const nextVal = (post[field] || 0) + 1;
     const { error } = await supabase
       .from('activity_posts')
-      .update({ kudos_count: (post.kudos_count || 0) + 1 })
+      .update({ [field]: nextVal })
       .eq('id', post.id);
     if (error) {
-      setPostFeedback(`No se pudo dar apoyo: ${error.message}`);
+      setPostFeedback(`No se pudo reaccionar: ${error.message}`);
       return;
     }
     await loadAll();
+  }
+
+  function handleInviteFromPost(post) {
+    const hostProfile =
+      (post.profile_id && profiles.find((p) => p.id === post.profile_id)) ||
+      profiles.find(
+        (p) =>
+          p.approval_status === 'approved' &&
+          p.full_name?.toLowerCase() === (post.club_name || post.author_name || '').toLowerCase()
+      );
+
+    if (hostProfile && myProfile && hostProfile.id === myProfile.id) {
+      setRequestError('No puedes enviarte una invitación a tu propio club.');
+      setActiveTab('Encuentros');
+      return;
+    }
+
+    if (hostProfile) {
+      setTargetProfileId(hostProfile.id);
+    }
+    setRequestError('');
+    setRequestDiscipline(post.discipline || DISCIPLINES[0]);
+    setZoneNote(post.zone_note || 'CDMX');
+    setRequestMessage(
+      `Invitación / pase para ${post.activity_type} (${post.club_name || post.author_name})${
+        post.event_date ? ` · ${post.event_date}` : ''
+      }.`
+    );
+    setActiveTab('Encuentros');
   }
 
   async function handleDeletePost(post) {
@@ -840,16 +884,16 @@ export default function App() {
 
     const sender = (requesterName.trim() || myProfile?.full_name || '').trim();
     if (!sender) {
-      setRequestError('Escribe tu nombre.');
+      setRequestError('Escribe tu nombre o club.');
       return;
     }
     const target = availableTargets.find((p) => p.id === targetProfileId);
     if (!target) {
-      setRequestError('Selecciona otro perfil distinto para enviar sparring.');
+      setRequestError('Selecciona otro club o perfil distinto.');
       return;
     }
     if (myProfile && target.id === myProfile.id) {
-      setRequestError('No puedes enviarte una solicitud de sparring a ti mismo.');
+      setRequestError('No puedes enviarte una solicitud a ti mismo.');
       return;
     }
 
@@ -870,7 +914,7 @@ export default function App() {
       return;
     }
     setRequestMessage('');
-    setRequestFeedback('Solicitud enviada.');
+    setRequestFeedback('Invitación enviada.');
     await loadAll();
   }
 
@@ -953,11 +997,11 @@ export default function App() {
               CC
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-black uppercase tracking-wider text-[#161513]">
+              <h1 className="truncate text-sm font-black uppercase tracking-wider">
                 CombatCV
               </h1>
               <p className="truncate text-[10px] font-bold text-[#6f6758]">
-                CDMX
+                CDMX · Open Mats
               </p>
             </div>
           </button>
@@ -979,7 +1023,7 @@ export default function App() {
             ))}
           </nav>
 
-          <span className="shrink-0 rounded-full border border-[#d6c7aa] bg-[#f7f2e7] px-2.5 py-1 text-[11px] font-bold text-[#161513]">
+          <span className="shrink-0 rounded-full border border-[#d6c7aa] bg-[#f7f2e7] px-2.5 py-1 text-[11px] font-bold">
             {visibleCommunityProfiles.length}
           </span>
         </div>
@@ -989,28 +1033,28 @@ export default function App() {
         {activeTab === 'Inicio' && (
           <section className="rounded-3xl border border-[#e0d4bc] bg-[#fbf8f1] p-5 sm:p-7">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#8d7443]">
-              Unidos en combate
+              Red interclubes
             </p>
-            <h2 className="mt-1.5 text-2xl font-black tracking-tight text-[#161513] sm:text-4xl">
-              Cartas de combate, tablero y sparring en CDMX.
+            <h2 className="mt-1.5 text-2xl font-black tracking-tight sm:text-4xl">
+              Open mats, sparrings abiertos y cartas de combate en CDMX.
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[#5c5447]">
-              Cada correo registra una única carta en espera de validación del administrador. Revisa la comunidad en fila, publica entrenamientos y coordina encuentros.
+              Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones y gestiona tu carta validada.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setActiveTab('Comunidad')}
+                onClick={() => setActiveTab('Tablero')}
                 className="rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]"
               >
-                Ver comunidad
+                Ver Open Mats
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('Tablero')}
+                onClick={() => setActiveTab('Comunidad')}
                 className="rounded-full border border-[#161513]/20 bg-white px-4 py-2.5 text-xs font-extrabold uppercase"
               >
-                Tablero
+                Comunidad
               </button>
               <button
                 type="button"
@@ -1026,16 +1070,42 @@ export default function App() {
         {activeTab === 'Tablero' && (
           <div className="space-y-3.5">
             <div className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4">
-              <h2 className="text-base font-black uppercase">Tablero</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-black uppercase">
+                  Convocar Open Mat o Sparring
+                </h2>
+                <select
+                  value={postFilterType}
+                  onChange={(e) => setPostFilterType(e.target.value)}
+                  className="rounded-xl border border-[#d6c7aa] bg-white px-2.5 py-1.5 text-xs font-bold"
+                >
+                  <option value="Todas">Todas las convocatorias</option>
+                  {ACTIVITY_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <form onSubmit={handleCreatePost} className="mt-3 space-y-2.5">
-                <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={postClub || myProfile?.full_name || ''}
+                    onChange={(e) => setPostClub(e.target.value)}
+                    placeholder="Club / gimnasio anfitrión"
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                  />
                   <input
                     type="text"
                     value={postAuthor || myProfile?.full_name || ''}
                     onChange={(e) => setPostAuthor(e.target.value)}
-                    placeholder="Nombre o gym"
+                    placeholder="Coach o responsable"
                     className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-3">
                   <select
                     value={postType}
                     onChange={(e) => setPostType(e.target.value)}
@@ -1047,11 +1117,40 @@ export default function App() {
                       </option>
                     ))}
                   </select>
+                  <select
+                    value={postDiscipline}
+                    onChange={(e) => setPostDiscipline(e.target.value)}
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                  >
+                    {DISCIPLINES.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={postLevelTag}
+                    onChange={(e) => setPostLevelTag(e.target.value)}
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="Todos los niveles">Todos los niveles</option>
+                    <option value="Intermedio / Avanzado">Intermedio / Avanzado</option>
+                    <option value="Competidores">Competidores</option>
+                  </select>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={postDate}
+                    onChange={(e) => setPostDate(e.target.value)}
+                    placeholder="Día y hora (ej. Sábado 11:00)"
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                  />
                   <input
                     type="text"
                     value={postZone}
                     onChange={(e) => setPostZone(e.target.value)}
-                    placeholder="Zona (CDMX)"
+                    placeholder="Zona / Alcaldía (CDMX)"
                     className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
                 </div>
@@ -1059,7 +1158,7 @@ export default function App() {
                   rows={3}
                   value={postContent}
                   onChange={(e) => setPostContent(e.target.value)}
-                  placeholder="Comparte tu sesión, rounds o convocatoria..."
+                  placeholder="Reglas de sparring, equipo requerido, rounds o cupo..."
                   className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                 />
                 {postFeedback && (
@@ -1070,47 +1169,81 @@ export default function App() {
                   disabled={posting}
                   className="w-full rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7] sm:w-auto"
                 >
-                  {posting ? 'Publicando...' : 'Publicar'}
+                  {posting ? 'Publicando...' : 'Publicar convocatoria'}
                 </button>
               </form>
             </div>
 
-            {posts.map((post) => (
+            {filteredPosts.map((post) => (
               <article
                 key={post.id}
                 className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate font-black">{post.author_name}</p>
+                    <p className="truncate font-black">
+                      {post.club_name || post.author_name}
+                    </p>
                     <p className="truncate text-xs text-[#6f6758]">
                       {post.discipline} · {post.zone_note}
+                      {post.event_date ? ` · ${post.event_date}` : ''}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full bg-[#161513] px-2.5 py-1 text-[10px] font-bold uppercase text-[#f3d18a]">
                     {post.activity_type}
                   </span>
                 </div>
-                <p className="mt-2.5 text-sm leading-relaxed text-[#3a352c]">
+
+                <p className="mt-1.5 text-[11px] font-semibold text-[#8d7443]">
+                  Coach: {post.author_name} · {post.level_tag || 'Todos los niveles'}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[#3a352c]">
                   {post.content}
                 </p>
-                <div className="mt-3 flex items-center justify-between border-t border-[#e0d4bc] pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handleKudos(post)}
-                    className="rounded-full border border-[#161513]/20 bg-white px-3.5 py-1.5 text-xs font-bold"
-                  >
-                    Apoyo · {post.kudos_count || 0}
-                  </button>
-                  {isAdmin && (
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0d4bc] pt-2.5">
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
-                      onClick={() => handleDeletePost(post)}
-                      className="text-xs font-bold text-rose-700"
+                      onClick={() => handleReactPost(post, 'going_count')}
+                      className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
                     >
-                      Borrar
+                      Voy · {post.going_count || 0}
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => handleReactPost(post, 'interested_count')}
+                      className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-bold"
+                    >
+                      Interesa · {post.interested_count || 0}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReactPost(post, 'kudos_count')}
+                      className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-bold"
+                    >
+                      Apoyo · {post.kudos_count || 0}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleInviteFromPost(post)}
+                      className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-extrabold"
+                    >
+                      Invitar club
+                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePost(post)}
+                        className="text-xs font-bold text-rose-700"
+                      >
+                        Borrar
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             ))}
@@ -1181,7 +1314,9 @@ export default function App() {
         {activeTab === 'Encuentros' && (
           <div className="space-y-4">
             <section className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4">
-              <h2 className="text-base font-black uppercase">Solicitar sparring</h2>
+              <h2 className="text-base font-black uppercase">
+                Invitar club o pedir sparring
+              </h2>
               {availableTargets.length === 0 ? (
                 <p className="mt-2 text-sm text-[#6f6758]">
                   No hay otros perfiles aprobados disponibles todavía.
@@ -1193,7 +1328,7 @@ export default function App() {
                       type="text"
                       value={requesterName || myProfile?.full_name || ''}
                       onChange={(e) => setRequesterName(e.target.value)}
-                      placeholder="Tu nombre"
+                      placeholder="Tu nombre o club"
                       className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                     />
                     <select
@@ -1232,7 +1367,7 @@ export default function App() {
                     rows={2}
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
-                    placeholder="Mensaje..."
+                    placeholder="Mensaje de invitación o sparring..."
                     className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
                   {requestError && (
@@ -1250,7 +1385,7 @@ export default function App() {
                     disabled={sendingRequest}
                     className="w-full rounded-full bg-[#161513] px-4 py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7] sm:w-auto"
                   >
-                    {sendingRequest ? 'Enviando...' : 'Enviar solicitud'}
+                    {sendingRequest ? 'Enviando...' : 'Enviar invitación'}
                   </button>
                 </form>
               )}
@@ -1284,6 +1419,9 @@ export default function App() {
                     <p className="text-xs text-[#6f6758]">
                       {req.discipline} · {req.status || 'Pendiente'}
                     </p>
+                    {req.message && (
+                      <p className="mt-1 text-xs text-[#3a352c]">{req.message}</p>
+                    )}
                     <div className="mt-2.5 flex gap-2">
                       <button
                         type="button"
