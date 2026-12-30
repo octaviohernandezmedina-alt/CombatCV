@@ -241,7 +241,7 @@ function CombatPosterCard({
           <div className="relative z-10 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ClubEmblem size="sm" />
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e4d7be] bg-white/95 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#5c5447]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e4d7be] bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#5c5447]">
                 <SubtleIcon kind="Comunidad" className="h-3.5 w-3.5 text-[#9c7a38]" />
                 {profile.primary_discipline || 'Combate'}
               </span>
@@ -986,7 +986,7 @@ export default function App() {
         return;
       }
       if (selectedProfile?.id === profileId) closeModal();
-      if (editingId === profile.id) resetProfileForm();
+      if (editingId === profileId) resetProfileForm();
       setAdminNotice('Cuenta rechazada y eliminada.');
       await loadAll();
       return;
@@ -2143,4 +2143,256 @@ export default function App() {
                   {adminAnalytics.withPhotoCount} registros
                 </p>
               </div>
-              <div className="rounded
+              <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
+                <p className="text-[11px] text-[#7a7263]">Tablero</p>
+                <p className="mt-1 text-2xl font-black">{adminAnalytics.totalPosts}</p>
+                <p className="text-[11px] text-[#6f6758]">
+                  {adminAnalytics.totalReactions} reacciones
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#e5dac4] bg-white p-4">
+                <p className="text-[11px] text-[#7a7263]">Entrenos</p>
+                <p className="mt-1 text-2xl font-black">{adminAnalytics.totalRequests}</p>
+                <p className="text-[11px] text-[#6f6758]">
+                  {adminAnalytics.acceptedRequests} aceptados
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleSaveUiCopy}
+              className="space-y-2.5 rounded-2xl border border-[#e5dac4] bg-white p-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-black">Textos de portada</h2>
+                {copySavedNotice && (
+                  <span className="text-xs font-semibold text-[#8d7443]">
+                    {copySavedNotice}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={uiCopy.heroEyebrow}
+                  onChange={(e) =>
+                    setUiCopy((prev) => ({ ...prev, heroEyebrow: e.target.value }))
+                  }
+                  placeholder="Etiqueta superior"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={uiCopy.pendingBannerText}
+                  onChange={(e) =>
+                    setUiCopy((prev) => ({
+                      ...prev,
+                      pendingBannerText: e.target.value,
+                    }))
+                  }
+                  placeholder="Aviso de invitaciones"
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs"
+                />
+              </div>
+              <input
+                type="text"
+                value={uiCopy.heroTitle}
+                onChange={(e) =>
+                  setUiCopy((prev) => ({ ...prev, heroTitle: e.target.value }))
+                }
+                placeholder="Título principal"
+                className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm font-semibold"
+              />
+              <textarea
+                rows={2}
+                value={uiCopy.heroSubtitle}
+                onChange={(e) =>
+                  setUiCopy((prev) => ({ ...prev, heroSubtitle: e.target.value }))
+                }
+                placeholder="Descripción"
+                className="w-full rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#161513] px-4 py-2 text-xs font-bold text-[#f3d18a]"
+                >
+                  Guardar textos
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetUiCopy}
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-xs font-semibold"
+                >
+                  Restaurar
+                </button>
+              </div>
+            </form>
+
+            <div className="rounded-2xl border border-[#e5dac4] bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-black">Todos los socios</h2>
+                {adminNotice && (
+                  <span className="text-xs font-semibold text-[#8d7443]">
+                    {adminNotice}
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-[1fr_200px]">
+                <input
+                  type="text"
+                  value={adminSearch}
+                  onChange={(e) => setAdminSearch(e.target.value)}
+                  placeholder="Buscar por nombre, apodo o gimnasio..."
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
+                />
+                <select
+                  value={adminFilter}
+                  onChange={(e) => setAdminFilter(e.target.value)}
+                  className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-2 text-sm"
+                >
+                  <option value="all">Todos los estados</option>
+                  <option value="pending">Pendientes</option>
+                  <option value="approved">Aprobados</option>
+                  <option value="rejected">Rechazados</option>
+                  <option value="no_photo">Sin foto ({noPhotoCount})</option>
+                </select>
+              </div>
+
+              <div className="mt-4 divide-y divide-[#ece3d1]">
+                {adminFilteredProfiles.map((p) => {
+                  const isApproved = p.approval_status === 'approved';
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <AvatarBadge profile={p} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold">{p.full_name}</p>
+                          <p className="truncate text-xs text-[#6f6758]">
+                            {p.role} · {p.primary_discipline} ·{' '}
+                            {p.fight_record || DEFAULT_RECORD}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                          {(p.approval_status || 'pending').toUpperCase()}
+                        </span>
+                        {!isApproved && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id}
+                              onClick={() => handleSetApproval(p.id, 'approved')}
+                              className="rounded-lg bg-emerald-700 px-3 py-1 text-xs font-bold text-white"
+                            >
+                              Aprobar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id}
+                              onClick={() => handleSetApproval(p.id, 'rejected')}
+                              className="rounded-lg border border-[#e5dac4] bg-[#faf6ee] px-3 py-1 text-xs font-semibold"
+                            >
+                              Rechazar
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busyActionId === p.id}
+                          onClick={() => handleStartEdit(p)}
+                          className="rounded-lg border border-[#e5dac4] bg-white px-3 py-1 text-xs font-semibold"
+                        >
+                          Ver / Editar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyActionId === p.id}
+                          onClick={() => handleDeleteProfile(p)}
+                          className="rounded-lg border border-rose-700/25 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700"
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+
+      {selectedProfile && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={closeModal}
+        >
+          <div
+            className="max-h-[96vh] w-full max-w-md overflow-y-auto [scrollbar-width:none] pb-[env(safe-area-inset-bottom)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold text-[#f3d18a]"
+              >
+                Cerrar
+              </button>
+            </div>
+            <CombatPosterCard
+              profile={selectedProfile}
+              requestsCount={requestsCountByProfile[selectedProfile.id] || 0}
+              postsCount={postsCountByProfile[selectedProfile.id] || 0}
+              canManage={canManageProfile(selectedProfile)}
+              isMine={Boolean(sessionUser && selectedProfile.user_id === sessionUser.id)}
+              onSparrow={startRequestForProfile}
+              onShare={handleShareCard}
+              onEdit={handleStartEdit}
+              onDelete={handleDeleteProfile}
+              copiedId={copiedId}
+            />
+          </div>
+        </div>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#e5dac4] bg-white/95 px-1 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur md:hidden">
+        {tabs.map((tab) => {
+          const badge = getTabBadge(tab.id);
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative flex min-w-0 flex-1 flex-col items-center justify-center rounded-lg px-1 py-1.5 text-[10px] font-bold ${
+                activeTab === tab.id
+                  ? 'bg-[#faf6ee] text-[#161513] ring-1 ring-[#d6c29a]'
+                  : 'text-[#6f6758]'
+              }`}
+            >
+              <SubtleIcon
+                kind={tab.id}
+                className={`h-4 w-4 ${
+                  activeTab === tab.id ? 'text-[#9c7a38]' : 'text-[#6f6758]'
+                }`}
+              />
+              <span className="mt-0.5 truncate">{tab.label}</span>
+              {badge > 0 && (
+                <span className="absolute right-1.5 top-1 rounded-full bg-[#161513] px-1 text-[9px] font-bold text-[#f3d18a]">
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
