@@ -49,7 +49,8 @@ const DEFAULT_UI_COPY = {
   heroTitle: 'Open mats, entrenar juntos y cartas de combate en CDMX.',
   heroSubtitle:
     'Publica convocatorias entre gimnasios, reacciona a sesiones de otros clubes, envía invitaciones privadas y gestiona tu carta validada.',
-  pendingBannerText: 'Tienes invitaciones pendientes para entrenar juntos.',
+  pendingBannerText:
+    'Tu perfil ha sido creado, ahora espera a que un administrador te valide.',
 };
 
 const BASE_TABS = [
@@ -59,6 +60,16 @@ const BASE_TABS = [
   { id: 'Encuentros', label: 'Encuentros' },
   { id: 'Mi carta', label: 'Mi carta' },
 ];
+
+function loadSavedCopy() {
+  try {
+    const raw = localStorage.getItem(COPY_STORAGE_KEY);
+    if (!raw) return DEFAULT_UI_COPY;
+    return { ...DEFAULT_UI_COPY, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_UI_COPY;
+  }
+}
 
 function getProfileDisciplines(profile) {
   if (Array.isArray(profile?.disciplines) && profile.disciplines.length > 0) {
@@ -93,16 +104,6 @@ function getCardShareUrl(profileId) {
   const base = `${window.location.origin}${window.location.pathname}`;
   if (!profileId || profileId === 'preview') return base;
   return `${base}?card=${encodeURIComponent(profileId)}`;
-}
-
-function loadSavedCopy() {
-  try {
-    const raw = localStorage.getItem(COPY_STORAGE_KEY);
-    if (!raw) return DEFAULT_UI_COPY;
-    return { ...DEFAULT_UI_COPY, ...JSON.parse(raw) };
-  } catch {
-    return DEFAULT_UI_COPY;
-  }
 }
 
 function AvatarBadge({ profile, size = 'md' }) {
@@ -427,9 +428,9 @@ export default function App() {
   const [inboxMode, setInboxMode] = useState('received');
   const [statusFilter, setStatusFilter] = useState('Todas');
   const [acceptingRequestId, setAcceptingRequestId] = useState('');
-  const [agreedDay, setAgreedDay] = useState('Sábado');
-  const [agreedDate, setAgreedDate] = useState('');
-  const [agreedPlace, setAgreedPlace] = useState('');
+  const [acceptDay, setAcceptDay] = useState('Sábado');
+  const [acceptDate, setAcceptDate] = useState('');
+  const [acceptPlace, setAcceptPlace] = useState('');
 
   const [adminFilter, setAdminFilter] = useState('all');
   const [adminSearch, setAdminSearch] = useState('');
@@ -465,7 +466,9 @@ export default function App() {
   const [requesterName, setRequesterName] = useState('');
   const [targetProfileId, setTargetProfileId] = useState('');
   const [requestDiscipline, setRequestDiscipline] = useState(DISCIPLINES[0]);
-  const [zoneNote, setZoneNote] = useState('CDMX');
+  const [requestDay, setRequestDay] = useState('Sábado');
+  const [requestDate, setRequestDate] = useState('');
+  const [zoneNote, setZoneNote] = useState('');
   const [requestMessage, setRequestMessage] = useState('');
   const [sendingRequest, setSendingRequest] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState('');
@@ -1112,9 +1115,9 @@ export default function App() {
     }
     setRequestError('');
     setRequestDiscipline(post.discipline || DISCIPLINES[0]);
-    setZoneNote(post.zone_note || 'CDMX');
+    setZoneNote(post.zone_note || '');
     setRequestMessage(
-      `Entrenar juntos / pase para ${post.activity_type} (${post.club_name || post.author_name})${
+      `Técnica suave / pase para ${post.activity_type} (${post.club_name || post.author_name})${
         post.event_date ? ` · ${post.event_date}` : ''
       }.`
     );
@@ -1154,6 +1157,10 @@ export default function App() {
       setRequestError('No puedes enviarte una invitación para entrenar juntos a ti mismo.');
       return;
     }
+    if (!requestDay.trim() || !requestDate.trim() || !zoneNote.trim() || !requestMessage.trim()) {
+      setRequestError('Completa día, fecha, lugar y una pequeña descripción para enviar la invitación.');
+      return;
+    }
 
     setSendingRequest(true);
     const { error } = await supabase.from('sparring_requests').insert([
@@ -1163,7 +1170,10 @@ export default function App() {
         target_profile_id: target.id,
         target_name: target.full_name,
         discipline: requestDiscipline,
-        zone_note: zoneNote.trim() || 'CDMX',
+        agreed_day: requestDay.trim(),
+        agreed_date: requestDate.trim(),
+        agreed_place: zoneNote.trim(),
+        zone_note: zoneNote.trim(),
         message: requestMessage.trim(),
         status: 'Pendiente',
       },
@@ -1173,26 +1183,27 @@ export default function App() {
       setRequestError(error.message);
       return;
     }
+    setRequestDate('');
     setRequestMessage('');
     setInboxMode('sent');
-    setRequestFeedback('Invitación enviada. Aparece como Pendiente.');
+    setRequestFeedback('Invitación enviada con día, fecha, lugar y detalles.');
     await loadAll();
   }
 
   function openAcceptForm(req) {
     setRequestError('');
     setAcceptingRequestId(req.id);
-    setAgreedDay(req.agreed_day || 'Sábado');
-    setAgreedDate(req.agreed_date || '');
-    setAgreedPlace(req.agreed_place || req.zone_note || myProfile?.gym_name || '');
+    setAcceptDay(req.agreed_day || 'Sábado');
+    setAcceptDate(req.agreed_date || '');
+    setAcceptPlace(req.agreed_place || req.zone_note || myProfile?.gym_name || '');
   }
 
   async function handleConfirmAccept(requestId) {
     setRequestError('');
     setRequestFeedback('');
 
-    if (!agreedDay.trim() || !agreedDate.trim() || !agreedPlace.trim()) {
-      setRequestError('Indica día, fecha y lugar para aceptar el entrenamiento.');
+    if (!acceptDay.trim() || !acceptDate.trim() || !acceptPlace.trim()) {
+      setRequestError('Confirma día, fecha y lugar para aceptar.');
       return;
     }
 
@@ -1201,9 +1212,10 @@ export default function App() {
       .from('sparring_requests')
       .update({
         status: 'Aceptada',
-        agreed_day: agreedDay.trim(),
-        agreed_date: agreedDate.trim(),
-        agreed_place: agreedPlace.trim(),
+        agreed_day: acceptDay.trim(),
+        agreed_date: acceptDate.trim(),
+        agreed_place: acceptPlace.trim(),
+        zone_note: acceptPlace.trim(),
       })
       .eq('id', requestId);
     setBusyActionId('');
@@ -1214,7 +1226,7 @@ export default function App() {
     }
 
     setAcceptingRequestId('');
-    setRequestFeedback('Invitación aceptada con día, fecha y lugar confirmados.');
+    setRequestFeedback('Invitación aceptada y confirmada.');
     await loadAll();
   }
 
@@ -1247,7 +1259,7 @@ export default function App() {
     setSelectedProfile(null);
     setTargetProfileId(profile.id);
     setRequestDiscipline(discs[0] || DISCIPLINES[0]);
-    setZoneNote(profile.city_zone || 'CDMX');
+    setZoneNote(profile.gym_name || profile.city_zone || '');
     setActiveTab('Encuentros');
   }
 
@@ -1365,7 +1377,11 @@ export default function App() {
         {sessionUser && pendingReceivedCount > 0 && activeTab !== 'Encuentros' && (
           <div className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl border border-[#c6a769] bg-[#f7f2e7] px-4 py-2.5">
             <p className="text-xs font-bold text-[#161513]">
-              {uiCopy.pendingBannerText} ({pendingReceivedCount})
+              Tienes {pendingReceivedCount}{' '}
+              {pendingReceivedCount === 1
+                ? 'invitación pendiente'
+                : 'invitaciones pendientes'}{' '}
+              para entrenar juntos.
             </p>
             <button
               type="button"
@@ -1697,7 +1713,7 @@ export default function App() {
                       ))}
                     </select>
                   </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div className="grid gap-2.5 sm:grid-cols-3">
                     <select
                       value={requestDiscipline}
                       onChange={(e) => setRequestDiscipline(e.target.value)}
@@ -1709,19 +1725,36 @@ export default function App() {
                         </option>
                       ))}
                     </select>
+                    <select
+                      value={requestDay}
+                      onChange={(e) => setRequestDay(e.target.value)}
+                      className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                    >
+                      {DAYS_OF_WEEK.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
                     <input
-                      type="text"
-                      value={zoneNote}
-                      onChange={(e) => setZoneNote(e.target.value)}
-                      placeholder="Zona / gimnasio"
+                      type="date"
+                      value={requestDate}
+                      onChange={(e) => setRequestDate(e.target.value)}
                       className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                     />
                   </div>
+                  <input
+                    type="text"
+                    value={zoneNote}
+                    onChange={(e) => setZoneNote(e.target.value)}
+                    placeholder="Lugar o gimnasio (obligatorio, ej. Libra por Libra · Polanco)"
+                    className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
+                  />
                   <textarea
                     rows={2}
                     value={requestMessage}
                     onChange={(e) => setRequestMessage(e.target.value)}
-                    placeholder="Ej. Entrenar juntos, técnica suave y 3 rounds..."
+                    placeholder="Descripción obligatoria (ej. técnica suave, 3 rounds)"
                     className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
                   />
                   {requestError && (
@@ -1805,6 +1838,7 @@ export default function App() {
                   {filteredRequests.map((req) => {
                     const status = req.status || 'Pendiente';
                     const isAcceptingThis = acceptingRequestId === req.id;
+                    const placeText = req.agreed_place || req.zone_note || 'CDMX';
                     return (
                       <li
                         key={req.id}
@@ -1821,7 +1855,10 @@ export default function App() {
                           </span>
                         </div>
                         <p className="text-xs text-[#6f6758]">
-                          {req.discipline} · {req.zone_note || 'CDMX'}
+                          {req.discipline}
+                          {(req.agreed_day || req.agreed_date) &&
+                            ` · ${req.agreed_day || ''} ${req.agreed_date || ''}`}
+                          {` · ${placeText}`}
                         </p>
                         {req.message && (
                           <p className="mt-1.5 text-xs text-[#3a352c]">
@@ -1829,17 +1866,16 @@ export default function App() {
                           </p>
                         )}
 
-                        {status === 'Aceptada' &&
-                          (req.agreed_day || req.agreed_date || req.agreed_place) && (
-                            <div className="mt-2.5 rounded-xl border border-[#d6c29a] bg-[#fbf8f1] px-3 py-2 text-xs text-[#161513]">
-                              <p className="font-black uppercase tracking-wider text-[#8d7443]">
-                                Encuentro confirmado
-                              </p>
-                              <p className="mt-0.5 font-semibold">
-                                {req.agreed_day} · {req.agreed_date} · {req.agreed_place}
-                              </p>
-                            </div>
-                          )}
+                        {status === 'Aceptada' && (
+                          <div className="mt-2.5 rounded-xl border border-[#d6c29a] bg-[#fbf8f1] px-3 py-2 text-xs text-[#161513]">
+                            <p className="font-black uppercase tracking-wider text-[#8d7443]">
+                              Encuentro confirmado
+                            </p>
+                            <p className="mt-0.5 font-semibold">
+                              {req.agreed_day || '—'} · {req.agreed_date || '—'} · {placeText}
+                            </p>
+                          </div>
+                        )}
 
                         {inboxMode === 'received' && status === 'Pendiente' && (
                           <div className="mt-2.5 space-y-2.5">
@@ -1865,12 +1901,12 @@ export default function App() {
                             ) : (
                               <div className="space-y-2 rounded-xl border border-[#d6c29a] bg-[#fbf8f1] p-3">
                                 <p className="text-xs font-black uppercase text-[#8d7443]">
-                                  Aclara día, fecha y lugar
+                                  Confirma día, fecha y lugar
                                 </p>
                                 <div className="grid gap-2 sm:grid-cols-2">
                                   <select
-                                    value={agreedDay}
-                                    onChange={(e) => setAgreedDay(e.target.value)}
+                                    value={acceptDay}
+                                    onChange={(e) => setAcceptDay(e.target.value)}
                                     className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-semibold"
                                   >
                                     {DAYS_OF_WEEK.map((d) => (
@@ -1881,16 +1917,16 @@ export default function App() {
                                   </select>
                                   <input
                                     type="date"
-                                    value={agreedDate}
-                                    onChange={(e) => setAgreedDate(e.target.value)}
+                                    value={acceptDate}
+                                    onChange={(e) => setAcceptDate(e.target.value)}
                                     className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs font-semibold"
                                   />
                                 </div>
                                 <input
                                   type="text"
-                                  value={agreedPlace}
-                                  onChange={(e) => setAgreedPlace(e.target.value)}
-                                  placeholder="Lugar o gimnasio (ej. Libra por Libra, Polanco)"
+                                  value={acceptPlace}
+                                  onChange={(e) => setAcceptPlace(e.target.value)}
+                                  placeholder="Lugar o gimnasio"
                                   className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-xs"
                                 />
                                 <div className="flex gap-2">
