@@ -442,6 +442,14 @@ export default function App() {
   }
 
   useEffect(() => {
+    const key = 'combatcv_boot_reload_v1';
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      window.location.reload();
+    }
+  }, []);
+
+  useEffect(() => {
     if (availableTargets.length === 0) {
       setTargetProfileId('');
       return;
