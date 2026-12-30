@@ -405,6 +405,7 @@ export default function App() {
   const [copySavedNotice, setCopySavedNotice] = useState('');
 
   const [adminEmails, setAdminEmails] = useState([ADMIN_EMAIL.toLowerCase()]);
+  const [adminUserIds, setAdminUserIds] = useState([]);
 
   const [profiles, setProfiles] = useState([]);
   const [loadingProfiles, setLoadingProfiles] = useState(false);
@@ -469,7 +470,6 @@ export default function App() {
   const [saveMessage, setSaveMessage] = useState('');
   const [saveError, setSaveError] = useState('');
 
-  const [requesterName, setRequesterName] = useState('');
   const [targetProfileId, setTargetProfileId] = useState('');
   const [requestDiscipline, setRequestDiscipline] = useState(DISCIPLINES[0]);
   const [requestDate, setRequestDate] = useState('');
@@ -481,9 +481,15 @@ export default function App() {
   const [requestError, setRequestError] = useState('');
   const [paintTick, setPaintTick] = useState(0);
 
-  const isAdmin =
-    Boolean(sessionUser?.email) &&
-    adminEmails.includes(sessionUser.email.toLowerCase());
+  const isAdmin = useMemo(() => {
+    if (!sessionUser) return false;
+    const emailMatch =
+      Boolean(sessionUser.email) &&
+      adminEmails.includes(sessionUser.email.toLowerCase());
+    const idMatch =
+      Boolean(sessionUser.id) && adminUserIds.includes(sessionUser.id);
+    return emailMatch || idMatch;
+  }, [sessionUser, adminEmails, adminUserIds]);
 
   const tabs = useMemo(() => {
     if (!isAdmin) return BASE_TABS;
@@ -497,6 +503,15 @@ export default function App() {
         : null,
     [profiles, sessionUser]
   );
+
+  const senderDisplayName = useMemo(() => {
+    if (!sessionUser) return '';
+    return (
+      myProfile?.full_name ||
+      sessionUser.email ||
+      'Socio CombatCV'
+    ).trim();
+  }, [sessionUser, myProfile]);
 
   const availableTargets = useMemo(
     () =>
@@ -584,37 +599,65 @@ export default function App() {
     }
 
     setBusyActionId(`grant-${profile.id}`);
-    const { error } = await supabase
+    const payload = profile.user_id
+      ? { email: clean, user_id: profile.user_id }
+      : { email: clean };
+
+    let { error } = await supabase
       .from('admin_users')
-      .upsert({ email: clean }, { onConflict: 'email' });
+      .upsert(payload, { onConflict: 'email' });
+
+    if (error && profile.user_id) {
+      const fallback = await supabase
+        .from('admin_users')
+        .upsert({ email: clean }, { onConflict: 'email' });
+      error = fallback.error;
+    }
+
     setBusyActionId('');
     if (error) {
       setAdminNotice(`Error al asignar admin: ${error.message}`);
       return;
     }
-    setAdminNotice(`${profile.full_name} (${clean}) ahora es administrador.`);
+    setAdminNotice(
+      `${profile.full_name} (${clean}) ahora es administrador. Pídele cerrar sesión y volver a entrar si ya tenía la app abierta.`
+    );
     await loadAll();
   }
 
-  async function handleRevokeAdmin(emailInput) {
-    const clean = (emailInput || '').trim().toLowerCase();
+  async function handleRevokeAdmin(profileOrEmail) {
+    const isObj = typeof profileOrEmail === 'object' && profileOrEmail !== null;
+    const clean = (
+      isObj ? profileOrEmail.email || '' : profileOrEmail || ''
+    )
+      .trim()
+      .toLowerCase();
+    const uid = isObj ? profileOrEmail.user_id : '';
     setAdminNotice('');
-    if (!isAdmin || !clean) return;
+    if (!isAdmin || (!clean && !uid)) return;
     if (clean === ADMIN_EMAIL.toLowerCase()) {
       setAdminNotice('No puedes quitar el admin principal.');
       return;
     }
-    setBusyActionId(`revoke-${clean}`);
-    const { error } = await supabase
-      .from('admin_users')
-      .delete()
-      .eq('email', clean);
+    setBusyActionId(`revoke-${clean || uid}`);
+    let error = null;
+    if (clean) {
+      const res = await supabase.from('admin_users').delete().eq('email', clean);
+      error = res.error;
+    }
+    if (!error && uid) {
+      const res = await supabase
+        .from('admin_users')
+        .delete()
+        .eq('user_id', uid);
+      error = res.error;
+    }
     setBusyActionId('');
     if (error) {
       setAdminNotice(`Error al quitar admin: ${error.message}`);
       return;
     }
-    setAdminNotice(`Se quitó el rol de admin a ${clean}.`);
+    setAdminNotice(`Se quitó el rol de admin a ${clean || uid}.`);
     await loadAll();
   }
 
@@ -689,19 +732,20 @@ export default function App() {
           .select('value')
           .eq('key', 'ui_copy')
           .maybeSingle(),
-        supabase.from('admin_users').select('email'),
+        supabase.from('admin_users').select('*'),
         supabase
           .from('activity_reactions')
           .select('id, post_id, user_id, reaction_type'),
       ]);
 
     if (!adminsRes.error) {
-      const list = (adminsRes.data || []).map((r) =>
-        String(r.email || '').toLowerCase()
-      );
+      const rows = adminsRes.data || [];
+      const emails = rows.map((r) => String(r.email || '').toLowerCase());
+      const ids = rows.map((r) => r.user_id).filter(Boolean);
       setAdminEmails(
-        Array.from(new Set([ADMIN_EMAIL.toLowerCase(), ...list.filter(Boolean)]))
+        Array.from(new Set([ADMIN_EMAIL.toLowerCase(), ...emails.filter(Boolean)]))
       );
+      setAdminUserIds(Array.from(new Set(ids)));
     }
 
     if (!reactRes.error) {
@@ -1367,9 +1411,9 @@ export default function App() {
       setRequestError('Inicia sesión en Mi carta para enviar invitaciones privadas.');
       return;
     }
-    const sender = (requesterName.trim() || myProfile?.full_name || '').trim();
+    const sender = senderDisplayName;
     if (!sender) {
-      setRequestError('Escribe tu nombre o club.');
+      setRequestError('No se pudo identificar tu perfil.');
       return;
     }
     const target = availableTargets.find((p) => p.id === targetProfileId);
@@ -2005,14 +2049,14 @@ export default function App() {
               ) : (
                 <form onSubmit={handleSendRequest} className="mt-3 space-y-2.5">
                   <div className="grid gap-2.5 sm:grid-cols-2">
-                    <input
-                      type="text"
-                      value={requesterName || myProfile?.full_name || ''}
-                      onChange={(e) => setRequesterName(e.target.value)}
-                      placeholder="Tu nombre o club"
-                      required
-                      className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm"
-                    />
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#d6c7aa] bg-[#f3ede0] px-3 py-2 text-sm">
+                      <span className="truncate font-bold text-[#161513]">
+                        {senderDisplayName}
+                      </span>
+                      <span className="shrink-0 rounded-full bg-[#161513] px-2 py-0.5 text-[9px] font-bold uppercase text-[#f3d18a]">
+                        Tu nombre fijo
+                      </span>
+                    </div>
                     <select
                       value={targetProfileId}
                       onChange={(e) => setTargetProfileId(e.target.value)}
@@ -2677,7 +2721,8 @@ export default function App() {
                 const discs = getProfileDisciplines(p);
                 const cleanEmail = (p.email || '').trim().toLowerCase();
                 const isProfileAdmin =
-                  cleanEmail && adminEmails.includes(cleanEmail);
+                  (cleanEmail && adminEmails.includes(cleanEmail)) ||
+                  (p.user_id && adminUserIds.includes(p.user_id));
                 const isPrimaryAdmin =
                   cleanEmail === ADMIN_EMAIL.toLowerCase();
 
@@ -2751,7 +2796,7 @@ export default function App() {
                           disabled={busyActionId === p.id}
                           onClick={() =>
                             isProfileAdmin
-                              ? handleRevokeAdmin(cleanEmail)
+                              ? handleRevokeAdmin(p)
                               : handleGrantAdminForProfile(p)
                           }
                           className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-bold text-[#161513]"
