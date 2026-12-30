@@ -139,15 +139,10 @@ function getProfileDisciplines(profile) {
 function getLevelNumber(level) {
   const map = {
     Principiante: '01',
-    Marfil: '01',
     Intermedio: '02',
-    Bronce: '02',
     Avanzado: '03',
-    Plata: '03',
     Competidor: '04',
-    Oro: '04',
     Profesional: '05',
-    Rainbow: '05',
   };
   return map[level] || '01';
 }
@@ -155,15 +150,10 @@ function getLevelNumber(level) {
 function getMedalLabel(level) {
   const map = {
     Principiante: 'Principiante',
-    Marfil: 'Principiante',
     Intermedio: 'Intermedio',
-    Bronce: 'Intermedio',
     Avanzado: 'Avanzado',
-    Plata: 'Avanzado',
     Competidor: 'Competidor',
-    Oro: 'Competidor',
     Profesional: 'Profesional',
-    Rainbow: 'Profesional',
   };
   return map[level] || 'Principiante';
 }
@@ -241,12 +231,11 @@ function CdmxLeafletMap({
             center: [19.41, -99.15],
             zoom: 11,
             minZoom: 10,
-            maxZoom: 17,
+            maxZoom: 18,
             zoomControl: true,
           });
-          L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
             maxZoom: 19,
           }).addTo(map);
           layerGroupRef.current = L.layerGroup().addTo(map);
@@ -379,7 +368,7 @@ function CdmxLeafletMap({
             ref={mapContainerRef}
             className="h-full w-full"
             style={{
-              filter: 'sepia(0.14) saturate(0.88) contrast(1.02)',
+              filter: 'saturate(0.92) contrast(1.02)',
             }}
           />
           {mapStatus === 'loading' && (
