@@ -147,6 +147,10 @@ function getProfileDisciplines(profile) {
   return profile?.primary_discipline ? [profile.primary_discipline] : [];
 }
 
+function isClubProfile(profile) {
+  return profile?.role === 'Gimnasio / Dojo';
+}
+
 function getLevelNumber(level) {
   const map = { Principiante: '01', Intermedio: '02', Avanzado: '03', Competidor: '04', Profesional: '05' };
   return map[level] || '01';
@@ -252,9 +256,10 @@ function CdmxLeafletMap({ isActive, profiles, selectedBorough, onSelectProfile }
       const base = getBoroughCoords(p.borough, p.map_lat, p.map_lng);
       const offset = getDeterministicOffset(p.id || p.full_name);
       const dim = 44;
+      const isClub = isClubProfile(p);
       const memberIcon = L.divIcon({
         className: 'combatcv-member-pin',
-        html: `<div style="width:${dim}px;height:${dim}px;border-radius:999px;border:2.5px solid #c6a769;background:#161513;color:#f3d18a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,0.32);cursor:pointer;">
+        html: `<div style="width:${dim}px;height:${dim}px;border-radius:${isClub ? '14px' : '999px'};border:2.5px solid #c6a769;background:#161513;color:#f3d18a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,0.32);cursor:pointer;">
           ${p.photo_url ? `<img src="${p.photo_url}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top;filter:grayscale(1) contrast(1.25);" />` : (p.full_name || 'CC').slice(0, 2).toUpperCase()}
         </div>`,
         iconSize: [dim, dim],
@@ -287,16 +292,17 @@ function CdmxLeafletMap({ isActive, profiles, selectedBorough, onSelectProfile }
 function AvatarBadge({ profile, size = 'md' }) {
   const initials = (profile.full_name || 'CC').split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const dims = size === 'sm' ? 'h-12 w-12 text-sm' : 'h-16 w-16 text-lg';
+  const radius = isClubProfile(profile) ? 'rounded-2xl' : 'rounded-full';
   if (profile.photo_url) {
-    return <img src={profile.photo_url} alt={profile.full_name} className={`${dims} shrink-0 rounded-full border-2 border-[#c6a769] object-cover object-top grayscale contrast-125`} />;
+    return <img src={profile.photo_url} alt={profile.full_name} className={`${dims} shrink-0 ${radius} border-2 border-[#c6a769] object-cover object-top grayscale contrast-125`} />;
   }
-  return <div className={`${dims} flex shrink-0 items-center justify-center rounded-full border-2 border-[#c6a769] bg-[#161513] font-black text-[#f7f3ea]`}>{initials}</div>;
+  return <div className={`${dims} flex shrink-0 items-center justify-center ${radius} border-2 border-[#c6a769] bg-[#161513] font-black text-[#f7f3ea]`}>{initials}</div>;
 }
 
 function CombatPosterCard({ profile, requestsCount = 0, postsCount = 0, canManage = false, isMine = false, onSparrow, onShare, onEdit, onDelete, copiedId }) {
   const levelCode = getLevelNumber(profile.skill_level);
-  const levelLabel = getMedalLabel(profile.skill_level);
-  const codeTag = `COMBAT-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
+  const levelLabel = isClubProfile(profile) ? 'Club / Dojo' : getMedalLabel(profile.skill_level);
+  const codeTag = `${isClubProfile(profile) ? 'CLUB' : 'COMBAT'}-${String(profile.id || '0000').slice(0, 4).toUpperCase()}`;
   const profileDisciplines = getProfileDisciplines(profile);
   const locationLabel = profile.borough || profile.city_zone || 'CDMX';
 
@@ -340,7 +346,9 @@ function CombatPosterCard({ profile, requestsCount = 0, postsCount = 0, canManag
           {isMine ? (
             <div className="flex items-center justify-center rounded-full border border-[#d6c7aa] bg-[#ece3d1] px-3 py-2.5 text-[11px] font-extrabold uppercase text-[#6f6758]">Tu carta</div>
           ) : (
-            <button type="button" onClick={() => onSparrow(profile)} className="rounded-full bg-[#161513] px-3 py-2.5 text-xs font-black uppercase text-[#f7f2e7]">Entrenar juntos</button>
+            <button type="button" onClick={() => onSparrow(profile)} className="rounded-full bg-[#161513] px-3 py-2.5 text-xs font-black uppercase text-[#f7f2e7]">
+              {isClubProfile(profile) ? 'Invitar club' : 'Entrenar juntos'}
+            </button>
           )}
           <button type="button" onClick={() => onShare(profile)} className="rounded-full border border-[#161513]/25 bg-white px-3 py-2.5 text-xs font-extrabold uppercase text-[#161513]">{copiedId === profile.id ? 'Copiada' : 'Compartir'}</button>
         </div>
@@ -358,13 +366,21 @@ function CombatPosterCard({ profile, requestsCount = 0, postsCount = 0, canManag
 function CommunityRowCard({ profile, requestsCount = 0, postsCount = 0, isMine = false, onOpen }) {
   const locationLabel = profile.borough || profile.city_zone || 'CDMX';
   const profileDisciplines = getProfileDisciplines(profile);
+  const clubBadge = isClubProfile(profile);
   return (
-    <button type="button" onClick={() => onOpen(profile)} className="w-full rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-3.5 text-left text-[#161513] transition active:scale-[0.99]">
+    <button
+      type="button"
+      onClick={() => onOpen(profile)}
+      className={`w-full rounded-2xl border p-3.5 text-left text-[#161513] transition active:scale-[0.99] ${
+        clubBadge ? 'border-[#c6a769] bg-[#f7f2e7]' : 'border-[#e0d4bc] bg-[#fbf8f1]'
+      }`}
+    >
       <div className="flex items-center gap-3">
         <AvatarBadge profile={profile} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-sm font-black">{profile.full_name}</p>
+            {clubBadge && <span className="rounded-full border border-[#c6a769] bg-white px-2 py-0.5 text-[9px] font-extrabold uppercase text-[#8d7443]">Club</span>}
             {isMine && <span className="rounded-full bg-[#161513] px-2 py-0.5 text-[9px] font-bold uppercase text-[#f3d18a]">Tú</span>}
           </div>
           <p className="truncate text-xs text-[#6f6758]">{profileDisciplines.join(' · ') || profile.primary_discipline} · {profile.gym_name || locationLabel}</p>
@@ -383,6 +399,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('Inicio');
   const [sessionUser, setSessionUser] = useState(null);
   const [authMode, setAuthMode] = useState('login');
+  const [registerAccountType, setRegisterAccountType] = useState('user');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
@@ -462,8 +479,11 @@ export default function App() {
   const [requestTime, setRequestTime] = useState('12:00');
   const [zoneNote, setZoneNote] = useState('');
   const [requestMessage, setRequestMessage] = useState('');
+  const [sendingRequest, setSendingRequest] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState('');
   const [requestError, setRequestError] = useState('');
+
+  const todayIso = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const isAdmin = Boolean(sessionUser?.email) && adminEmails.includes(sessionUser.email.toLowerCase());
   const tabs = useMemo(() => {
@@ -519,13 +539,20 @@ export default function App() {
     [profiles, isAdmin, sessionUser]
   );
 
+  const clubsCount = useMemo(
+    () => visibleProfiles.filter((p) => isClubProfile(p)).length,
+    [visibleProfiles]
+  );
+
   const filteredProfiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return visibleProfiles.filter((p) => {
       const discs = getProfileDisciplines(p);
       const okB = selectedBorough === 'Todas' || (p.borough || 'CDMX') === selectedBorough;
       const okD = selectedDiscipline === 'Todas' || discs.includes(selectedDiscipline);
-      const okR = selectedRole === 'Todos' || (p.role || 'Atleta') === selectedRole;
+      const okR =
+        selectedRole === 'Todos' ||
+        (selectedRole === 'Clubes' ? isClubProfile(p) : (p.role || 'Atleta') === selectedRole);
       const text = `${p.full_name || ''} ${p.gym_name || ''} ${p.borough || ''} ${discs.join(' ')}`.toLowerCase();
       return okB && okD && okR && (!q || text.includes(q));
     });
@@ -589,7 +616,18 @@ export default function App() {
       if (copyRow?.value) setUiCopy({ ...DEFAULT_UI_COPY, ...copyRow.value });
       if (themeRow?.value) setUiTheme({ ...DEFAULT_UI_THEME, ...themeRow.value });
     }
-    if (!pRes.error) setProfiles(pRes.data || []);
+    if (!pRes.error) {
+      const list = pRes.data || [];
+      setProfiles(list);
+      const cardId = new URLSearchParams(window.location.search).get('card');
+      if (cardId) {
+        const match = list.find((p) => String(p.id) === cardId);
+        if (match) {
+          setSelectedProfile((prev) => prev || match);
+          setActiveTab((prev) => (prev === 'Inicio' ? 'Comunidad' : prev));
+        }
+      }
+    }
     if (!postRes.error) setPosts(postRes.data || []);
     if (!reqRes.error) setRequests(reqRes.data || []);
   }
@@ -635,7 +673,9 @@ export default function App() {
     setSelectedProfile(null);
     setEditingId(profile.id);
     setFullName(profile.full_name || '');
-    setRole(profile.role || ROLES[0]);
+    const nextRole = profile.role || ROLES[0];
+    setRole(nextRole);
+    setRegisterAccountType(nextRole === 'Gimnasio / Dojo' ? 'club' : 'user');
     setSkillLevel(getMedalLabel(profile.skill_level));
     setPrimaryDiscipline(profile.primary_discipline || DISCIPLINES[0]);
     setFightRecord(profile.fight_record || DEFAULT_RECORD);
@@ -662,15 +702,16 @@ export default function App() {
     }
     const cleanBorough = BOROUGH_COORDS[borough] ? borough : 'Cuauhtémoc';
     const coords = BOROUGH_COORDS[cleanBorough];
+    const resolvedRole = registerAccountType === 'club' ? 'Gimnasio / Dojo' : role;
     const payload = {
       full_name: fullName.trim(),
-      role,
+      role: resolvedRole,
       skill_level: skillLevel,
       primary_discipline: primaryDiscipline,
       disciplines: [primaryDiscipline],
       fight_record: fightRecord.trim() || DEFAULT_RECORD,
       weight_class: weightClass.trim(),
-      gym_name: gymName.trim(),
+      gym_name: (gymName.trim() || (resolvedRole === 'Gimnasio / Dojo' ? fullName.trim() : '')),
       borough: cleanBorough,
       map_lat: coords.lat,
       map_lng: coords.lng,
@@ -681,7 +722,7 @@ export default function App() {
     const { error } = editingId
       ? await supabase.from('profiles').update(payload).eq('id', editingId)
       : await supabase.from('profiles').insert([
-          { ...payload, user_id: sessionUser.id, email: sessionUser.email?.toLowerCase() || '', approval_status: isAdmin ? 'approved' : 'pending' },
+          { ...payload, user_id: sessionUser.id, email: (sessionUser.email || '').trim().toLowerCase(), approval_status: isAdmin ? 'approved' : 'pending' },
         ]);
     setSaving(false);
     if (error) return setSaveError(error.message);
@@ -781,11 +822,14 @@ export default function App() {
 
   async function handleSendRequest(e) {
     e.preventDefault();
+    if (sendingRequest) return;
     setRequestError('');
     setRequestFeedback('');
     const target = availableTargets.find((p) => p.id === targetProfileId);
     if (!sessionUser || !target) return setRequestError('Selecciona otro socio.');
     if (isOwnProfile(target)) return setRequestError('No puedes enviarte una invitación a ti mismo.');
+    if (requestDate && requestDate < todayIso) return setRequestError('Elige una fecha de hoy en adelante.');
+    setSendingRequest(true);
     const { error } = await supabase.from('sparring_requests').insert([
       {
         requester_user_id: sessionUser.id,
@@ -801,6 +845,7 @@ export default function App() {
         status: 'Pendiente',
       },
     ]);
+    setSendingRequest(false);
     if (error) return setRequestError(error.message);
     setRequestMessage('');
     setRequestFeedback('Invitación enviada.');
@@ -878,6 +923,11 @@ export default function App() {
             <p style={{ color: uiTheme.accentColor }} className="text-[10px] font-extrabold uppercase tracking-[0.2em]">{uiCopy.heroEyebrow}</p>
             <h2 className="mt-1.5 text-3xl font-black">{uiCopy.heroTitle}</h2>
             <p className="mt-2.5 text-sm opacity-85">{uiCopy.heroSubtitle}</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setActiveTab('Tablero')} className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">Ver tablero</button>
+              <button type="button" onClick={() => { setSelectedRole('Clubes'); setActiveTab('Comunidad'); }} className="rounded-full border border-[#c6a769] bg-white px-4 py-2 text-xs font-extrabold uppercase text-[#161513]">Clubes ({clubsCount})</button>
+              <button type="button" onClick={() => setActiveTab('Mi carta')} className="rounded-full border border-[#161513]/20 bg-white px-4 py-2 text-xs font-extrabold uppercase text-[#161513]">{myProfile ? 'Mi carta' : 'Registrar usuario o club'}</button>
+            </div>
           </section>
         )}
 
@@ -980,10 +1030,43 @@ export default function App() {
                 {DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
               <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
-                <option value="Todos">Todos los roles</option>
+                <option value="Todos">Todos</option>
+                <option value="Clubes">Clubes ({clubsCount})</option>
                 {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
+            {activeTab === 'Comunidad' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    ['Todos', 'Todos'],
+                    ['Clubes', `Clubes (${clubsCount})`],
+                    ['Atleta', 'Atletas'],
+                    ['Coach', 'Coaches'],
+                  ].map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setSelectedRole(val)}
+                      className={`rounded-full px-3 py-1 font-bold ${selectedRole === val ? 'bg-[#161513] text-[#f3d18a]' : 'border border-[#d6c7aa] bg-white text-[#161513]'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegisterAccountType('club');
+                    setRole('Gimnasio / Dojo');
+                    setActiveTab('Mi carta');
+                  }}
+                  className="font-extrabold text-[#8d7443] underline underline-offset-2"
+                >
+                  + Registrar club
+                </button>
+              </div>
+            )}
             {activeTab === 'Mapa' ? (
               <CdmxLeafletMap isActive={activeTab === 'Mapa'} profiles={filteredProfiles} selectedBorough={selectedBorough} onSelectProfile={setSelectedProfile} />
             ) : filteredProfiles.length === 0 ? (
@@ -1020,14 +1103,14 @@ export default function App() {
                   </select>
                   <div className="grid gap-2 sm:grid-cols-3">
                     <select value={requestDiscipline} onChange={(e) => setRequestDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}</select>
-                    <input type="date" value={requestDate} onChange={(e) => setRequestDate(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                    <input type="date" min={todayIso} value={requestDate} onChange={(e) => setRequestDate(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                     <input type="time" value={requestTime} onChange={(e) => setRequestTime(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                   </div>
                   <input type="text" value={zoneNote} onChange={(e) => setZoneNote(e.target.value)} placeholder="Gimnasio o zona" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-                  <textarea rows={2} value={requestMessage} onChange={(e) => setRequestMessage(e.target.value)} placeholder="Mensaje" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                  <textarea rows={2} value={requestMessage} onChange={(e) => setRequestMessage(e.target.value)} placeholder="Mensaje corto (ej. sparring suave, 3 rounds)" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                   {requestError && <p className="text-xs font-bold text-rose-700">{requestError}</p>}
                   {requestFeedback && <p className="text-xs font-bold text-emerald-700">{requestFeedback}</p>}
-                  <button type="submit" className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">Enviar</button>
+                  <button type="submit" disabled={sendingRequest} className="rounded-full bg-[#161513] px-4 py-2 text-xs font-extrabold uppercase text-[#f7f2e7]">{sendingRequest ? 'Enviando...' : 'Enviar'}</button>
                 </form>
               )}
             </section>
@@ -1050,6 +1133,7 @@ export default function App() {
                     <span className="rounded-full bg-[#161513] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#f3d18a]">{r.status || 'Pendiente'}</span>
                   </div>
                   <p className="text-xs opacity-75">{r.discipline} · {r.agreed_date || '—'} · {r.agreed_time || '—'} · {r.agreed_place || r.zone_note || 'CDMX'}</p>
+                  {r.message && <p className="mt-1.5 text-xs text-[#3a352c]">“{r.message}”</p>}
                   {r.status === 'Aceptada' && (
                     <p className="mt-2 rounded-lg border border-[#d6c29a] bg-[#fbf8f1] px-2.5 py-1.5 text-xs font-bold text-[#8d7443]">
                       Cita confirmada: {r.agreed_date || '—'} a las {r.agreed_time || '—'} en {r.agreed_place || r.zone_note || 'CDMX'}
@@ -1074,15 +1158,33 @@ export default function App() {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   setAuthError('');
+                  const cleanEmail = authEmail.trim().toLowerCase();
+                  if (!cleanEmail.includes('@')) return setAuthError('Escribe un correo válido.');
                   setAuthBusy(true);
                   const fn = authMode === 'register' ? supabase.auth.signUp : supabase.auth.signInWithPassword;
-                  const { error } = await fn.call(supabase.auth, { email: authEmail.trim(), password: authPassword });
+                  const { error } = await fn.call(supabase.auth, { email: cleanEmail, password: authPassword });
                   setAuthBusy(false);
                   if (error) setAuthError(error.message);
                   else await loadAll();
                 }}
                 className="space-y-2.5"
               >
+                <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#e0d4bc] bg-white p-1.5 text-[#161513]">
+                  <button
+                    type="button"
+                    onClick={() => { setRegisterAccountType('user'); setRole('Atleta'); }}
+                    className={`rounded-xl py-2 text-xs font-extrabold uppercase ${registerAccountType === 'user' ? 'bg-[#161513] text-[#f3d18a]' : 'text-[#6f6758]'}`}
+                  >
+                    Registrar usuario
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setRegisterAccountType('club'); setRole('Gimnasio / Dojo'); }}
+                    className={`rounded-xl py-2 text-xs font-extrabold uppercase ${registerAccountType === 'club' ? 'bg-[#161513] text-[#f3d18a]' : 'text-[#6f6758]'}`}
+                  >
+                    Registrar club
+                  </button>
+                </div>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setAuthMode('login')} className={`flex-1 rounded-full py-2 text-xs font-bold uppercase ${authMode === 'login' ? 'bg-[#161513] text-[#f7f2e7]' : 'bg-white'}`}>Entrar</button>
                   <button type="button" onClick={() => setAuthMode('register')} className={`flex-1 rounded-full py-2 text-xs font-bold uppercase ${authMode === 'register' ? 'bg-[#161513] text-[#f7f2e7]' : 'bg-white'}`}>Registrarse</button>
@@ -1090,7 +1192,9 @@ export default function App() {
                 <input type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="tu@correo.com" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                 <input type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Contraseña" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                 {authError && <p className="text-xs text-rose-700">{authError}</p>}
-                <button type="submit" disabled={authBusy} className="w-full rounded-full bg-[#161513] py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]">{authMode === 'register' ? 'Crear cuenta' : 'Entrar'}</button>
+                <button type="submit" disabled={authBusy} className="w-full rounded-full bg-[#161513] py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]">
+                  {authMode === 'register' ? (registerAccountType === 'club' ? 'Crear cuenta de club' : 'Crear cuenta') : 'Entrar'}
+                </button>
               </form>
             ) : myProfile && !editingId ? (
               <div className="space-y-3">
@@ -1127,22 +1231,44 @@ export default function App() {
             ) : (
               <form onSubmit={handleSaveProfile} className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-black uppercase">{editingId ? 'Editar carta' : 'Mi carta'}</h2>
+                  <h2 className="text-base font-black uppercase">{editingId ? 'Editar carta' : registerAccountType === 'club' ? 'Alta de club / gimnasio' : 'Mi carta'}</h2>
                   <div className="flex gap-2">
                     {editingId && <button type="button" onClick={() => setEditingId('')} className="rounded-full border border-[#161513]/20 bg-white px-3 py-1 text-xs font-bold text-[#161513]">Cancelar</button>}
                     <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-full border border-[#161513]/20 bg-white px-3 py-1 text-xs font-bold text-[#161513]">Salir</button>
                   </div>
                 </div>
-                <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nombre completo" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setRegisterAccountType('user'); if (role === 'Gimnasio / Dojo') setRole('Atleta'); }}
+                    className={`rounded-xl border py-2 text-xs font-bold ${registerAccountType === 'user' ? 'border-[#161513] bg-[#161513] text-[#f3d18a]' : 'border-[#d6c7aa] bg-white text-[#161513]'}`}
+                  >
+                    Usuario (Atleta / Coach)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setRegisterAccountType('club'); setRole('Gimnasio / Dojo'); }}
+                    className={`rounded-xl border py-2 text-xs font-bold ${registerAccountType === 'club' ? 'border-[#161513] bg-[#161513] text-[#f3d18a]' : 'border-[#d6c7aa] bg-white text-[#161513]'}`}
+                  >
+                    Club / Gimnasio
+                  </button>
+                </div>
+                <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={registerAccountType === 'club' ? 'Nombre del club o gimnasio' : 'Nombre completo'} className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                 <div className="grid gap-2 sm:grid-cols-3">
-                  <select value={role} onChange={(e) => setRole(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{ROLES.map((r) => <option key={r} value={r}>{r}</option>)}</select>
+                  <select
+                    value={registerAccountType === 'club' ? 'Gimnasio / Dojo' : role}
+                    onChange={(e) => { setRole(e.target.value); setRegisterAccountType(e.target.value === 'Gimnasio / Dojo' ? 'club' : 'user'); }}
+                    className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]"
+                  >
+                    {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
                   <select value={skillLevel} onChange={(e) => setSkillLevel(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{SKILL_LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</select>
                   <select value={primaryDiscipline} onChange={(e) => setPrimaryDiscipline(e.target.value)} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">{DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}</select>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-3">
                   <input type="text" value={fightRecord} onChange={(e) => setFightRecord(e.target.value)} placeholder="Récord" className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-                  <input type="text" value={weightClass} onChange={(e) => setWeightClass(e.target.value)} placeholder="Peso" className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
-                  <input type="text" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder="Gimnasio base" className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                  <input type="text" value={weightClass} onChange={(e) => setWeightClass(e.target.value)} placeholder={registerAccountType === 'club' ? 'Cupo / tatami' : 'Peso'} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                  <input type="text" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder={registerAccountType === 'club' ? 'Sede o alias del club' : 'Gimnasio base'} className="rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                 </div>
                 <select value={borough} onChange={(e) => setBorough(e.target.value)} className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]">
                   {CDMX_BOROUGHS.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
@@ -1156,7 +1282,7 @@ export default function App() {
                   </div>
                   <input type="url" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="O URL de foto" className="w-full rounded-xl border border-[#e0d4bc] bg-[#fbf8f1] px-3 py-1.5 text-xs" />
                 </div>
-                <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Bio" className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
+                <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder={registerAccountType === 'club' ? 'Horarios de Open Mat, promoción del club o invitación a interclubes...' : 'Bio'} className="w-full rounded-xl border border-[#d6c7aa] bg-white px-3 py-2 text-sm text-[#161513]" />
                 {saveError && <p className="text-xs text-rose-700">{saveError}</p>}
                 <button type="submit" disabled={saving || uploadingPhoto} className="w-full rounded-full bg-[#161513] py-2.5 text-xs font-extrabold uppercase text-[#f7f2e7]">{uploadingPhoto ? 'Subiendo foto...' : saving ? 'Guardando...' : 'Guardar'}</button>
               </form>
@@ -1435,7 +1561,7 @@ export default function App() {
 
       {selectedProfile && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center" onClick={() => setSelectedProfile(null)}>
-          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[96vh] w-full max-w-md overflow-y-auto pb-[env(safe-area-inset-bottom)] [scrollbar-width:none]" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 flex justify-end">
               <button type="button" onClick={() => setSelectedProfile(null)} className="rounded-full bg-[#161513] px-4 py-1.5 text-xs font-bold uppercase text-[#f7f2e7]">Cerrar</button>
             </div>
