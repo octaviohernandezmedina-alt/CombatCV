@@ -422,6 +422,10 @@ export default function App() {
   const [postContent, setPostContent] = useState('');
   const [posting, setPosting] = useState(false);
   const [postFeedback, setPostFeedback] = useState('');
+  const [editingPostId, setEditingPostId] = useState('');
+  const [editingPostContent, setEditingPostContent] = useState('');
+  const [editingPostClub, setEditingPostClub] = useState('');
+  const [editingPostDate, setEditingPostDate] = useState('');
 
   const [requests, setRequests] = useState([]);
   const [inboxMode, setInboxMode] = useState('received');
@@ -545,6 +549,12 @@ export default function App() {
       setPrimaryDiscipline(safeNext[0]);
       return safeNext;
     });
+  }
+
+  function canManagePost(post) {
+    if (!sessionUser) return false;
+    if (isAdmin) return true;
+    return Boolean(myProfile && post.profile_id === myProfile.id);
   }
 
   async function handleSaveUiCopy(e) {
@@ -774,10 +784,11 @@ export default function App() {
 
   const receivedRequests = useMemo(() => {
     if (!sessionUser) return [];
+    if (isAdmin && !myProfile) return requests;
     return requests.filter(
       (r) => myProfile && r.target_profile_id === myProfile.id
     );
-  }, [requests, sessionUser, myProfile]);
+  }, [requests, sessionUser, myProfile, isAdmin]);
 
   const pendingReceivedCount = useMemo(
     () =>
@@ -813,6 +824,8 @@ export default function App() {
 
     setAuthBusy(true);
     if (authMode === 'register') {
+      const isAdminEmail =
+        authEmail.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
       const { data, error } = await supabase.auth.signUp({
         email: authEmail.trim(),
         password: authPassword,
@@ -826,15 +839,19 @@ export default function App() {
         const { error: insertErr } = await supabase.from('profiles').insert([
           {
             user_id: data.user.id,
-            full_name: authEmail.trim().split('@')[0],
+            full_name: isAdminEmail
+              ? 'Administrador General'
+              : authEmail.trim().split('@')[0],
             fight_record: DEFAULT_RECORD,
-            role: 'Atleta',
-            skill_level: 'Principiante',
+            role: isAdminEmail ? 'Coach' : 'Atleta',
+            skill_level: isAdminEmail ? 'Profesional' : 'Principiante',
             primary_discipline: DISCIPLINES[0],
             disciplines: [DISCIPLINES[0]],
             city_zone: 'CDMX',
-            bio: PENDING_BIO_DEFAULT,
-            approval_status: 'pending',
+            bio: isAdminEmail
+              ? 'Administración general de CombatCV.'
+              : PENDING_BIO_DEFAULT,
+            approval_status: isAdminEmail ? 'approved' : 'pending',
           },
         ]);
         if (insertErr) {
@@ -843,7 +860,9 @@ export default function App() {
         }
         await loadAll();
       }
-      setAuthMessage(uiCopy.pendingBannerText);
+      setAuthMessage(
+        isAdminEmail ? 'Cuenta de administrador creada.' : uiCopy.pendingBannerText
+      );
     } else {
       const { error } = await supabase.auth.signInWithPassword({
         email: authEmail.trim(),
@@ -862,6 +881,7 @@ export default function App() {
   async function handleSignOut() {
     setEditingId('');
     setAcceptingRequestId('');
+    setEditingPostId('');
     if (activeTab === 'Admin') setActiveTab('Inicio');
     await supabase.auth.signOut();
   }
@@ -1090,7 +1110,7 @@ export default function App() {
     const { error } = await supabase.from('activity_posts').insert([
       {
         author_name: author,
-        author_role: myProfile?.role || 'Atleta',
+        author_role: myProfile?.role || (isAdmin ? 'Admin' : 'Atleta'),
         profile_id: myProfile?.id || null,
         club_name: (postClub.trim() || myProfile?.gym_name || author).trim(),
         event_date: postDate.trim(),
@@ -1103,13 +1123,46 @@ export default function App() {
     ]);
     setPosting(false);
     if (error) {
-      setPostFeedback(error.message);
+      setPostFeedback(`No se pudo publicar: ${error.message}`);
       return;
     }
     setPostClub('');
     setPostDate('');
     setPostContent('');
     setPostFeedback('Convocatoria publicada en el tablero.');
+    await loadAll();
+  }
+
+  function startEditPost(post) {
+    setPostFeedback('');
+    setEditingPostId(post.id);
+    setEditingPostClub(post.club_name || '');
+    setEditingPostDate(post.event_date || '');
+    setEditingPostContent(post.content || '');
+  }
+
+  async function handleSaveEditPost(postId) {
+    setPostFeedback('');
+    if (!editingPostContent.trim()) {
+      setPostFeedback('La convocatoria no puede quedar vacía.');
+      return;
+    }
+    setBusyActionId(postId);
+    const { error } = await supabase
+      .from('activity_posts')
+      .update({
+        club_name: editingPostClub.trim(),
+        event_date: editingPostDate.trim(),
+        content: editingPostContent.trim(),
+      })
+      .eq('id', postId);
+    setBusyActionId('');
+    if (error) {
+      setPostFeedback(`No se pudo editar: ${error.message}`);
+      return;
+    }
+    setEditingPostId('');
+    setPostFeedback('Convocatoria actualizada.');
     await loadAll();
   }
 
@@ -1154,12 +1207,17 @@ export default function App() {
   }
 
   async function handleDeletePost(post) {
-    if (!isAdmin) return;
+    if (!canManagePost(post)) return;
+    if (!window.confirm('¿Borrar esta publicación del tablero?')) return;
+    setBusyActionId(post.id);
     const { error } = await supabase.from('activity_posts').delete().eq('id', post.id);
+    setBusyActionId('');
     if (error) {
       setPostFeedback(`No se pudo borrar: ${error.message}`);
       return;
     }
+    if (editingPostId === post.id) setEditingPostId('');
+    setPostFeedback('Publicación eliminada.');
     await loadAll();
   }
 
@@ -1576,79 +1634,137 @@ export default function App() {
               </form>
             </div>
 
-            {filteredPosts.map((post) => (
-              <article
-                key={post.id}
-                className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-black">
-                      {post.club_name || post.author_name}
-                    </p>
-                    <p className="truncate text-xs text-[#6f6758]">
-                      {post.discipline} · {post.zone_note}
-                      {post.event_date ? ` · ${post.event_date}` : ''}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-[#161513] px-2.5 py-1 text-[10px] font-bold uppercase text-[#f3d18a]">
-                    {post.activity_type}
-                  </span>
-                </div>
-
-                <p className="mt-1.5 text-[11px] font-semibold text-[#8d7443]">
-                  Coach: {post.author_name} · {post.level_tag || 'Todos los niveles'}
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-[#3a352c]">
-                  {post.content}
-                </p>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0d4bc] pt-2.5">
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleReactPost(post, 'going_count')}
-                      className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
-                    >
-                      Voy · {post.going_count || 0}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleReactPost(post, 'interested_count')}
-                      className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-bold"
-                    >
-                      Interesa · {post.interested_count || 0}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleReactPost(post, 'kudos_count')}
-                      className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-bold"
-                    >
-                      Apoyo · {post.kudos_count || 0}
-                    </button>
+            {filteredPosts.map((post) => {
+              const isEditingThisPost = editingPostId === post.id;
+              return (
+                <article
+                  key={post.id}
+                  className="rounded-2xl border border-[#e0d4bc] bg-[#fbf8f1] p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-black">
+                        {post.club_name || post.author_name}
+                      </p>
+                      <p className="truncate text-xs text-[#6f6758]">
+                        {post.discipline} · {post.zone_note}
+                        {post.event_date ? ` · ${post.event_date}` : ''}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[#161513] px-2.5 py-1 text-[10px] font-bold uppercase text-[#f3d18a]">
+                      {post.activity_type}
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleInviteFromPost(post)}
-                      className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-extrabold"
-                    >
-                      Invitar club
-                    </button>
-                    {isAdmin && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-[#8d7443]">
+                    Coach: {post.author_name} · {post.level_tag || 'Todos los niveles'}
+                  </p>
+
+                  {isEditingThisPost ? (
+                    <div className="mt-2.5 space-y-2 rounded-xl border border-[#d6c29a] bg-white p-3">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={editingPostClub}
+                          onChange={(e) => setEditingPostClub(e.target.value)}
+                          placeholder="Club / gimnasio"
+                          className="rounded-xl border border-[#d6c7aa] px-3 py-1.5 text-xs"
+                        />
+                        <input
+                          type="text"
+                          value={editingPostDate}
+                          onChange={(e) => setEditingPostDate(e.target.value)}
+                          placeholder="Día y hora"
+                          className="rounded-xl border border-[#d6c7aa] px-3 py-1.5 text-xs"
+                        />
+                      </div>
+                      <textarea
+                        rows={3}
+                        value={editingPostContent}
+                        onChange={(e) => setEditingPostContent(e.target.value)}
+                        className="w-full rounded-xl border border-[#d6c7aa] px-3 py-2 text-sm"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={busyActionId === post.id}
+                          onClick={() => handleSaveEditPost(post.id)}
+                          className="rounded-full bg-[#161513] px-3.5 py-1.5 text-xs font-bold text-[#f3d18a]"
+                        >
+                          Guardar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingPostId('')}
+                          className="rounded-full border border-[#161513]/20 bg-[#f7f2e7] px-3.5 py-1.5 text-xs font-semibold"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm leading-relaxed text-[#3a352c]">
+                      {post.content}
+                    </p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#e0d4bc] pt-2.5">
+                    <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleDeletePost(post)}
-                        className="text-xs font-bold text-rose-700"
+                        onClick={() => handleReactPost(post, 'going_count')}
+                        className="rounded-full bg-[#161513] px-3 py-1.5 text-xs font-bold text-[#f3d18a]"
                       >
-                        Borrar
+                        Voy · {post.going_count || 0}
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => handleReactPost(post, 'interested_count')}
+                        className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-bold"
+                      >
+                        Interesa · {post.interested_count || 0}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleReactPost(post, 'kudos_count')}
+                        className="rounded-full border border-[#161513]/20 bg-white px-3 py-1.5 text-xs font-bold"
+                      >
+                        Apoyo · {post.kudos_count || 0}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleInviteFromPost(post)}
+                        className="rounded-full border border-[#c6a769] bg-[#f7f2e7] px-3 py-1.5 text-xs font-extrabold"
+                      >
+                        Invitar club
+                      </button>
+                      {canManagePost(post) && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEditPost(post)}
+                            className="rounded-full border border-[#161513]/20 bg-white px-2.5 py-1.5 text-xs font-bold"
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyActionId === post.id}
+                            onClick={() => handleDeletePost(post)}
+                            className="rounded-full border border-rose-700/30 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700"
+                          >
+                            Borrar
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
 
