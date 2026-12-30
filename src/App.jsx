@@ -72,10 +72,15 @@ function getProfileDisciplines(profile) {
 function getLevelNumber(level) {
   const map = {
     Principiante: '01',
+    Marfil: '01',
     Intermedio: '02',
+    Bronce: '02',
     Avanzado: '03',
+    Plata: '03',
     Competidor: '04',
+    Oro: '04',
     Profesional: '05',
+    Rainbow: '05',
   };
   return map[level] || '01';
 }
@@ -83,10 +88,15 @@ function getLevelNumber(level) {
 function getMedalLabel(level) {
   const map = {
     Principiante: 'Principiante',
+    Marfil: 'Principiante',
     Intermedio: 'Intermedio',
+    Bronce: 'Intermedio',
     Avanzado: 'Avanzado',
+    Plata: 'Avanzado',
     Competidor: 'Competidor',
+    Oro: 'Competidor',
     Profesional: 'Profesional',
+    Rainbow: 'Profesional',
   };
   return map[level] || 'Principiante';
 }
@@ -154,7 +164,7 @@ function CombatPosterCard({
             {(profile.full_name || 'C')[0].toUpperCase()}
           </span>
           <span className="truncate rounded-full bg-[#161513] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#f7f2e7]">
-            {isApproved ? `Verificado · ${levelLabel}` : levelLabel}
+            {levelLabel}
           </span>
         </div>
         {isMine && (
@@ -329,8 +339,8 @@ function CommunityRowCard({
   isMine = false,
   onOpen,
 }) {
-  const isFeatured = profile.skill_level === 'Profesional';
   const levelLabel = getMedalLabel(profile.skill_level);
+  const isFeatured = levelLabel === 'Profesional';
   const recordText = (profile.fight_record || DEFAULT_RECORD).trim();
   const profileDisciplines = getProfileDisciplines(profile);
 
@@ -884,7 +894,7 @@ export default function App() {
     setNickname(profile.nickname || '');
     setFightRecord(profile.fight_record || DEFAULT_RECORD);
     setRole(profile.role || ROLES[0]);
-    setSkillLevel(profile.skill_level || SKILL_LEVELS[0]);
+    setSkillLevel(getMedalLabel(profile.skill_level));
     setPrimaryDiscipline(initialDiscs[0] || DISCIPLINES[0]);
     setSelectedDisciplines(
       initialDiscs.length > 0 ? initialDiscs : [DISCIPLINES[0]]
@@ -1025,7 +1035,7 @@ export default function App() {
       nickname: nickname.trim(),
       fight_record: (fightRecord || DEFAULT_RECORD).trim() || DEFAULT_RECORD,
       role,
-      skill_level: skillLevel,
+      skill_level: getMedalLabel(skillLevel),
       primary_discipline: safeDisciplines[0],
       disciplines: safeDisciplines,
       weight_class: weightClass.trim(),
